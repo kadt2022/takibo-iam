@@ -44,6 +44,7 @@ public class UserLifecycleService implements UserLifecycleCase {
     private final UserRepository userRepository;
     private final AccountRepository accountRepository;
     private final UserMapper userMapper;
+    private final UserLifecycleAuthorityGuard authorityGuard;
     private final LastSpaceAdministratorGuard lastAdministratorGuard;
 
     @Override
@@ -74,6 +75,8 @@ public class UserLifecycleService implements UserLifecycleCase {
         guard(key);
         User user = requireUserInSpace(key, command.userId());
         if (command.targetStatus().requiresRevocation()) {
+            // SEC-HUNT-01 : la permission ouvre la surface, l'autorité de la cible la borne.
+            authorityGuard.assertMayRestrict(key, user);
             // SEC-HUNT-06 : un Space garde toujours un administrateur effectif, cycle de vie compris.
             lastAdministratorGuard.assertRestrictionKeepsAnAdministrator(key, user);
         }
