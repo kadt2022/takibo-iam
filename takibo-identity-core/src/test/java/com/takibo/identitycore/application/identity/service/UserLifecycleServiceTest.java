@@ -1,5 +1,7 @@
 package com.takibo.identitycore.application.identity.service;
 
+import com.takibo.identitycore.domain.exception.LastAdminRemovalException;
+import com.takibo.identitycore.application.rbac.governance.service.LastSpaceAdministratorGuard;
 import com.takibo.identitycore.application.identity.command.ChangeUserStatusCommand;
 import com.takibo.identitycore.application.identity.command.UpdateUserProfileCommand;
 import com.takibo.identitycore.application.identity.mapper.UserMapper;
@@ -56,6 +58,7 @@ class UserLifecycleServiceTest {
     @Mock private AccountRepository accountRepository;
     @Mock private UserMapper userMapper;
     @Mock private UserLifecycleAuthorityGuard authorityGuard;
+    @Mock private LastSpaceAdministratorGuard lastAdministratorGuard;
 
     @InjectMocks
     private UserLifecycleService service;
@@ -212,15 +215,6 @@ class UserLifecycleServiceTest {
     }
 
     @Test
-    void reactivation_isNotARestriction() {
-        givenUserInSpace(UserStatus.SUSPENDED);
-
-        service.changeStatus(KEY, new ChangeUserStatusCommand(USER_ID, UserStatus.ACTIVE, null));
-
-        verifyNoInteractions(authorityGuard);
-    }
-
-    @Test
     void refusedRestriction_nothingSaved() {
         givenUserInSpace(UserStatus.ACTIVE);
         doThrow(new UserLifecycleAuthorityException("owner")).when(authorityGuard).assertMayRestrict(eq(KEY), any());
@@ -230,6 +224,64 @@ class UserLifecycleServiceTest {
         assertThatThrownBy(() -> service.changeStatus(KEY, command))
                 .isInstanceOf(UserLifecycleAuthorityException.class);
         verify(userRepository, never()).save(any());
+    }
+
+    // ===== Dernier administrateur effectif (SEC-HUNT-06) =====
+
+    @Test
+    void everyRestriction_checksTheLastEffectiveAdministrator() {
+        for (UserStatus target : new UserStatus[]{UserStatus.SUSPENDED, UserStatus.LOCKED, UserStatus.DEACTIVATED}) {
+            givenUserInSpace(UserStatus.ACTIVE);
+            service.changeStatus(KEY, new ChangeUserStatusCommand(USER_ID, target, null));
+        }
+
+        verify(lastAdministratorGuard, times(3)).assertRestrictionKeepsAnAdministrator(eq(KEY), any(User.class));
+    }
+
+    @Test
+    void restrictingTheLastAdministrator_isRefused_nothingSaved() {
+        givenUserInSpace(UserStatus.ACTIVE);
+        doThrow(new LastAdminRemovalException("last")).when(lastAdministratorGuard)
+                .assertRestrictionKeepsAnAdministrator(eq(KEY), any());
+        ChangeUserStatusCommand command = new ChangeUserStatusCommand(USER_ID, UserStatus.DEACTIVATED, null);
+
+        assertThatThrownBy(() -> service.changeStatus(KEY, command)).isInstanceOf(LastAdminRemovalException.class);
+        verify(userRepository, never()).save(any());
+    }
+
+    // ===== Les deux contrôles : autorité de l'auteur, puis dernier administrateur =====
+
+    @Test
+    void restriction_checksAuthorityBeforeTheLastAdministrator() {
+        givenUserInSpace(UserStatus.ACTIVE);
+
+        service.changeStatus(KEY, new ChangeUserStatusCommand(USER_ID, UserStatus.SUSPENDED, null));
+
+        var order = inOrder(authorityGuard, lastAdministratorGuard, userRepository);
+        order.verify(authorityGuard).assertMayRestrict(eq(KEY), any(User.class));
+        order.verify(lastAdministratorGuard).assertRestrictionKeepsAnAdministrator(eq(KEY), any(User.class));
+        order.verify(userRepository).save(any());
+    }
+
+    @Test
+    void refusedAuthority_neverReachesTheLastAdministratorRule() {
+        givenUserInSpace(UserStatus.ACTIVE);
+        doThrow(new UserLifecycleAuthorityException("owner")).when(authorityGuard).assertMayRestrict(eq(KEY), any());
+        ChangeUserStatusCommand command = new ChangeUserStatusCommand(USER_ID, UserStatus.LOCKED, null);
+
+        assertThatThrownBy(() -> service.changeStatus(KEY, command))
+                .isInstanceOf(UserLifecycleAuthorityException.class);
+        verifyNoInteractions(lastAdministratorGuard);
+        verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    void reactivation_isNotARestriction() {
+        givenUserInSpace(UserStatus.SUSPENDED);
+
+        service.changeStatus(KEY, new ChangeUserStatusCommand(USER_ID, UserStatus.ACTIVE, null));
+
+        verifyNoInteractions(authorityGuard, lastAdministratorGuard);
     }
 
     // ===== Frontière =====

@@ -4,6 +4,7 @@ import com.takibo.identitycore.application.identity.command.ChangeUserStatusComm
 import com.takibo.identitycore.application.identity.command.UpdateUserProfileCommand;
 import com.takibo.identitycore.application.identity.mapper.UserMapper;
 import com.takibo.identitycore.application.identity.port.UserLifecycleCase;
+import com.takibo.identitycore.application.rbac.governance.service.LastSpaceAdministratorGuard;
 import com.takibo.identitycore.domain.exception.UserAlreadyExistsException;
 import com.takibo.identitycore.domain.exception.UserCreationException;
 import com.takibo.identitycore.domain.exception.UserNotFoundException;
@@ -44,6 +45,7 @@ public class UserLifecycleService implements UserLifecycleCase {
     private final AccountRepository accountRepository;
     private final UserMapper userMapper;
     private final UserLifecycleAuthorityGuard authorityGuard;
+    private final LastSpaceAdministratorGuard lastAdministratorGuard;
 
     @Override
     public UserResponse updateProfile(ResolvedSpaceKey key, UpdateUserProfileCommand command) {
@@ -75,6 +77,8 @@ public class UserLifecycleService implements UserLifecycleCase {
         if (command.targetStatus().requiresRevocation()) {
             // SEC-HUNT-01 : la permission ouvre la surface, l'autorité de la cible la borne.
             authorityGuard.assertMayRestrict(key, user);
+            // SEC-HUNT-06 : un Space garde toujours un administrateur effectif, cycle de vie compris.
+            lastAdministratorGuard.assertRestrictionKeepsAnAdministrator(key, user);
         }
 
         // Le domaine refuse les transitions illégitimes (InvalidStatusTransitionException -> 409).
