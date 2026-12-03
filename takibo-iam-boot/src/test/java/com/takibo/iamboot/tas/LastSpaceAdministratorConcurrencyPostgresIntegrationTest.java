@@ -265,25 +265,53 @@ class LastSpaceAdministratorConcurrencyPostgresIntegrationTest extends TasPostgr
         String tokenOfA = tokenOf("admin-a");
         String tokenOfB = tokenOf("admin-b");
 
-        List<Integer> statuses = concurrently(
-                () -> removeRole(adminB, tokenOfA),
-                () -> restrict(adminA, tokenOfB));
+        List<HttpResponse<String>> responses = concurrently(
+                () -> fixture.send("DELETE", USERS + "/" + adminB + "/roles/R_SPACE_ADMIN", tokenOfA, Map.of(), null),
+                () -> restrictResponse(adminA, tokenOfB));
 
-        assertThat(statuses).containsExactlyInAnyOrder(200, 409);
+        // Une seule action réussit. L'autre est refusée par la règle du dernier administrateur (409)
+        // ou, si le retrait du rôle de B passe le premier, par l'autorité de B : il n'est plus
+        // administrateur et ne peut plus restreindre A (SEC-HUNT-01, 403).
+        assertThat(responses).filteredOn(r -> r.statusCode() == 200).hasSize(1);
+        HttpResponse<String> refused = responses.stream().filter(r -> r.statusCode() != 200).findFirst().orElseThrow();
+        assertThat(refused.statusCode()).as("refus : %s", refused.body()).isIn(403, 409);
+        if (refused.statusCode() == 403) {
+            assertThat(TasHttpFixture.body(refused).path("code").asText()).isEqualTo("USER_LIFECYCLE_AUTHORITY_REQUIRED");
+        }
+        assertThat(effectiveAdministrators()).isEqualTo(1);
+    }
+
+    /**
+     * L'entrelacement « retrait du rôle d'abord », rendu déterministe : B agit avec le jeton obtenu
+     * quand il était encore administrateur, comme dans la course.
+     */
+    @Test
+    void a_demoted_administrator_can_no_longer_deactivate_the_remaining_one() {
+        grantRole(adminA);
+        grantRole(adminB);
+        withoutFounderAdministration();
+        String tokenOfB = tokenOf("admin-b");
+
+        assertThat(removeRole(adminB, tokenOf("admin-a"))).isEqualTo(200);
+        HttpResponse<String> refused = restrictResponse(adminA, tokenOfB);
+
+        assertThat(refused.statusCode()).as("réponse : %s", refused.body()).isEqualTo(403);
+        assertThat(TasHttpFixture.body(refused).path("code").asText()).isEqualTo("USER_LIFECYCLE_AUTHORITY_REQUIRED");
+        assertThat(stateOf(adminA)).startsWith("ACTIVE#");
         assertThat(effectiveAdministrators()).isEqualTo(1);
     }
 
     // ---------- Outils ----------
 
-    private List<Integer> concurrently(Supplier<Integer> first, Supplier<Integer> second) {
+    private <T> List<T> concurrently(Supplier<T> first, Supplier<T> second) {
         CountDownLatch start = new CountDownLatch(1);
-        CompletableFuture<Integer> one = CompletableFuture.supplyAsync(() -> awaitThen(start, first));
-        CompletableFuture<Integer> two = CompletableFuture.supplyAsync(() -> awaitThen(start, second));
+        CompletableFuture<T> one = CompletableFuture.supplyAsync(() -> awaitThen(start, first));
+        CompletableFuture<T> two = CompletableFuture.supplyAsync(() -> awaitThen(start, second));
         start.countDown();
         return List.of(one.join(), two.join());
     }
 
-    private static Integer awaitThen(CountDownLatch start, Supplier<Integer> call) {
+    private static <T> T awaitThen(CountDownLatch start, Supplier<T> call) {
         try {
             start.await();
         } catch (InterruptedException e) {
@@ -320,8 +348,11 @@ class LastSpaceAdministratorConcurrencyPostgresIntegrationTest extends TasPostgr
     }
 
     private int restrict(String userId, String token) {
-        return fixture.postJson(USERS + "/" + userId + "/deactivate", token, "{\"reason\":\"SEC-HUNT-06\"}")
-                .statusCode();
+        return restrictResponse(userId, token).statusCode();
+    }
+
+    private HttpResponse<String> restrictResponse(String userId, String token) {
+        return fixture.postJson(USERS + "/" + userId + "/deactivate", token, "{\"reason\":\"SEC-HUNT-06\"}");
     }
 
     private String stateOf(String userId) {
