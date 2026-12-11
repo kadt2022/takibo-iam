@@ -12,6 +12,7 @@ import com.takibo.managementservice.domain.exception.InvalidClientConfigurationE
 import com.takibo.managementservice.domain.model.OAuthClientRegistration;
 import com.takibo.managementservice.domain.model.TokenEndpointAuthMethod;
 
+import java.net.URI;
 import java.text.ParseException;
 import java.util.List;
 import java.util.Set;
@@ -60,11 +61,17 @@ public final class OAuthClientJwkSetValidator {
         if (rawUri.length() > 255) {
             fail("jwksUri exceeds 255 characters");
         }
+        // Forme seulement. Le transport (HTTPS, ou HTTP vers une destination de confiance en
+        // développement) et la destination sont jugés par JwksUriAdmissionPort, la politique
+        // qui s'applique aussi à la récupération des clés.
         try {
-            UriValidation.requireHttpsEndpoint(rawUri);
+            URI parsed = UriValidation.requireHttpHttpsUrl(rawUri);
+            if (parsed.getUserInfo() != null || parsed.getFragment() != null) {
+                throw new IllegalArgumentException("user-info or fragment");
+            }
         } catch (RuntimeException exception) {
             fail(
-                    "jwksUri must be an absolute HTTPS URL "
+                    "jwksUri must be an absolute HTTP(S) URL "
                             + "without user-info or fragment"
             );
         }
@@ -122,6 +129,12 @@ public final class OAuthClientJwkSetValidator {
                 && !key.getKeyOperations().contains(KeyOperation.VERIFY)) {
             fail("jwksJson keys must allow signature verification");
         }
+        // L'alg propre de la clé doit être un algorithme de signature qu'elle peut vérifier,
+        // indépendamment de celui du client : un jeu mixte reste admis.
+        if (key.getAlgorithm() != null
+                && !canVerify(key, key.getAlgorithm().getName())) {
+            fail("jwksJson key algorithm does not match its key");
+        }
         if (key instanceof RSAKey rsaKey) {
             rsaKey.toRSAPublicKey();
             if (rsaKey.size() < 2048) {
@@ -152,7 +165,11 @@ public final class OAuthClientJwkSetValidator {
                 )) {
             return false;
         }
-        return switch (configuredAlgorithm) {
+        return canVerify(key, configuredAlgorithm);
+    }
+
+    private static boolean canVerify(JWK key, String algorithm) {
+        return switch (algorithm) {
             case "RS256", "RS384", "RS512",
                  "PS256", "PS384", "PS512" -> key instanceof RSAKey;
             case "ES256" -> key instanceof ECKey ecKey

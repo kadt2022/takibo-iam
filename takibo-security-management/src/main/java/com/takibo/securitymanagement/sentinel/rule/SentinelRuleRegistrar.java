@@ -6,7 +6,13 @@ import com.takibo.securitymanagement.domain.exception.InvalidTokenException;
 import jakarta.validation.ConstraintViolationException;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.BindException;
+import org.springframework.web.HttpMediaTypeNotAcceptableException;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingRequestHeaderException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 public final class SentinelRuleRegistrar {
 
@@ -18,8 +24,19 @@ public final class SentinelRuleRegistrar {
         registry.register(BindException.class, SentinelRuleHandlers::ruleBind);
         registry.register(HttpMessageNotReadableException.class, SentinelRuleHandlers::ruleNotReadable);
 
+        // Socle web : requête autorisée que Spring MVC ne peut pas servir. Statut explicite,
+        // message générique : jamais de 500, jamais de nom de type ni de message de conversion.
+        registry.register(HttpRequestMethodNotSupportedException.class, SentinelRuleHandlers.ruleMethodNotAllowed());
+        registry.register(HttpMediaTypeNotSupportedException.class, SentinelRuleHandlers.ruleUnsupportedMediaType());
+        registry.register(HttpMediaTypeNotAcceptableException.class, SentinelRuleHandlers.ruleNotAcceptable());
+        registry.register(MethodArgumentTypeMismatchException.class, SentinelRuleHandlers.ruleInvalidRequestParameter());
+        registry.register(MissingServletRequestParameterException.class, SentinelRuleHandlers.ruleInvalidRequestParameter());
+        registry.register(MissingRequestHeaderException.class, SentinelRuleHandlers.ruleInvalidRequestParameter());
+
         registry.register(IllegalArgumentException.class, SentinelRuleHandlers::ruleIllegalArgument);
         registry.tryRegister("com.takibo.managementservice.domain.exception.InvalidClientConfigurationException",
+                SentinelRuleHandlers::ruleClientProfileInvalid);
+        registry.tryRegister("com.takibo.managementservice.domain.exception.InvalidScopeException",
                 SentinelRuleHandlers::ruleClientProfileInvalid);
         registry.tryRegister("com.takibo.managementservice.domain.exception.ClientAlreadyExistsException",
                 SentinelRuleHandlers::ruleClientAlreadyExists);
@@ -51,6 +68,7 @@ public final class SentinelRuleRegistrar {
         registry.register(RoleScopeEscalationException.class, SentinelRuleHandlers::ruleRoleScopeEscalation);
         registry.register(LastAdminRemovalException.class, SentinelRuleHandlers::ruleLastAdminRemoval);
         registry.register(SelfDemotionException.class, SentinelRuleHandlers::ruleSelfDemotion);
+        registry.register(UserLifecycleAuthorityException.class, SentinelRuleHandlers::ruleUserLifecycleAuthority);
 
         registry.register(SpaceGuardException.class, SentinelRuleHandlers::ruleSpaceGuard);
         registry.register(SpaceNotActiveException.class, SentinelRuleHandlers::ruleSpaceNotActive);
@@ -74,7 +92,7 @@ public final class SentinelRuleRegistrar {
         registry.tryRegister("com.takibo.authorizationserver.domain.exception.TakiboInvalidClientException",
                 SentinelRuleHandlers::ruleOAuth2InvalidClient);
         registry.tryRegister("com.takibo.authorizationserver.domain.exception.TakiboServerErrorException",
-                SentinelRuleHandlers::ruleTenantResolutionFailed);
+                SentinelRuleHandlers.ruleTenantResolutionFailed());
 
         // Spring Security exceptions (soft dependency)
         registry.tryRegister("org.springframework.security.authentication.BadCredentialsException",

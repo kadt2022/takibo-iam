@@ -6,8 +6,10 @@ import com.takibo.securitymanagement.infrastructure.security.JwtAuthenticationFi
 import com.takibo.securitymanagement.infrastructure.security.boundary.OrgBoundaryFilter;
 import com.takibo.securitymanagement.sentinel.http.SentinelAccessDeniedHandler;
 import com.takibo.securitymanagement.sentinel.http.SentinelAuthenticationEntryPoint;
+import jakarta.servlet.Filter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -75,9 +77,7 @@ public class SecurityConfig {
                         // Volontairement limité à cette route exacte — pas tout /api/v1/auth/**.
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/login").permitAll()
 
-                        .requestMatchers("/api/spaces/**").access(policyBasedAuthorizationManager)
                         .requestMatchers("/api/v1/**").access(policyBasedAuthorizationManager)
-                        .requestMatchers("/debug/secure/**").access(policyBasedAuthorizationManager)
 
                         // Fail-closed : une route absente de cette liste est refusée, même
                         // authentifiée. Un nouveau contrôleur doit être déclaré ici pour être servi.
@@ -89,5 +89,24 @@ public class SecurityConfig {
                 .addFilterAfter(orgBoundaryFilter, JwtAuthenticationFilter.class);
 
         return http.build();
+    }
+
+    // Les deux filtres sont des @Component : sans ces enregistrements désactivés, Spring Boot les
+    // monterait aussi comme filtres servlet sur /*, hors de la chaîne API, donc sur les routes de
+    // l'interface et du serveur d'autorisation. Ils ne s'exécutent que dans la chaîne ci-dessus.
+    @Bean
+    public FilterRegistrationBean<JwtAuthenticationFilter> jwtAuthenticationFilterServletRegistration() {
+        return disabledServletRegistration(jwtAuthenticationFilter);
+    }
+
+    @Bean
+    public FilterRegistrationBean<OrgBoundaryFilter> orgBoundaryFilterServletRegistration() {
+        return disabledServletRegistration(orgBoundaryFilter);
+    }
+
+    private static <F extends Filter> FilterRegistrationBean<F> disabledServletRegistration(F filter) {
+        FilterRegistrationBean<F> registration = new FilterRegistrationBean<>(filter);
+        registration.setEnabled(false);
+        return registration;
     }
 }

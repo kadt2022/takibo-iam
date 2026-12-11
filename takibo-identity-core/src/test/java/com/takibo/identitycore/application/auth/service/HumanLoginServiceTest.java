@@ -15,13 +15,18 @@ import com.takibo.identitycore.domain.exception.SpaceNotFoundException;
 import com.takibo.identitycore.domain.model.Account;
 import com.takibo.identitycore.domain.model.AccountCredentials;
 import com.takibo.identitycore.domain.model.EmailAddress;
+import com.takibo.identitycore.domain.model.FailedAttemptReservation;
+import com.takibo.identitycore.domain.model.TakiboIdentity;
 import com.takibo.identitycore.domain.model.User;
 import com.takibo.identitycore.domain.repository.AccountCredentialsRepository;
 import com.takibo.identitycore.domain.repository.AccountRepository;
+import com.takibo.identitycore.domain.repository.TakiboIdentityRepository;
 import com.takibo.identitycore.domain.repository.UserRepository;
 import com.takibo.identitycore.domain.security.port.PasswordHasherCase;
 import com.takibo.identitycore.domain.status.UserStatus;
+import com.takibo.identitycore.domain.vo.OrganizationId;
 import com.takibo.identitycore.domain.vo.PasswordHash;
+import com.takibo.identitycore.domain.vo.TakiboIdentityId;
 import com.takibo.identitycore.domain.vo.UserId;
 import com.takibo.identitycore.integration.space.SpaceContextVerifier;
 import com.takibo.identitycore.integration.space.port.ResolvedOrgKey;
@@ -32,11 +37,11 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -46,6 +51,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
@@ -75,8 +81,9 @@ class HumanLoginServiceTest {
     @Mock private EffectiveRbacQueryCase effectiveRbacQuery;
     @Mock private HumanAccessTokenIssuer tokenIssuer;
     @Mock private AuthMapper authMapper;
+    @Mock private TakiboIdentityRepository takiboIdentityRepository;
 
-    @InjectMocks
+    private HumanAuthenticationService authentication;
     private HumanLoginService service;
 
     private Account account;
@@ -86,12 +93,23 @@ class HumanLoginServiceTest {
 
     @BeforeEach
     void setUp() {
-        ReflectionTestUtils.setField(service, "maxFailedAttempts", 5);
-        ReflectionTestUtils.setField(service, "lockSeconds", 900L);
-        ReflectionTestUtils.setField(service, "dummyPasswordHash", DUMMY_HASH);
+        // TAS-GRANTS-03-A : le login REST passe par le cœur réel d'authentification, câblé sur
+        // les mêmes mocks ; ses assertions inchangées prouvent que son contrat n'a pas bougé.
+        authentication = new HumanAuthenticationService(accountRepository, accountCredentialsRepository,
+                passwordHasher, takiboIdentityRepository, Clock.systemUTC());
+        ReflectionTestUtils.setField(authentication, "maxFailedAttempts", 5);
+        ReflectionTestUtils.setField(authentication, "lockSeconds", 900L);
+        ReflectionTestUtils.setField(authentication, "dummyPasswordHash", DUMMY_HASH);
+        service = new HumanLoginService(spaceKeyResolution, spaceContextVerifier, authentication,
+                userRepository, effectiveRbacQuery, tokenIssuer, authMapper);
 
         account = Account.create(new EmailAddress(EMAIL), null, null, Map.of()).withOrgId(ORG_ID);
         credentials = AccountCredentials.create(account.getId(), PasswordHash.of("$2a$hash", "bcrypt", 1));
+        // IAM-REVOKE-01 : l'humain de ces scénarios a une identité ACTIVE ; les refus liés au
+        // statut d'identité sont prouvés dans HumanAuthenticationServiceTest.
+        lenient().when(takiboIdentityRepository.findByOrgIdAndAccountId(any(), any()))
+                .thenReturn(Optional.of(TakiboIdentity.createHuman(
+                        TakiboIdentityId.of(account.getId().getValue()), OrganizationId.of(ORG_ID), account.getId())));
     }
 
     private LoginCommand command() {
@@ -116,6 +134,9 @@ class HumanLoginServiceTest {
                 .thenReturn(Optional.of(account));
         when(accountCredentialsRepository.find(any(), eq(account.getId())))
                 .thenReturn(Optional.of(credentials));
+        // SEC-HUNT-02 : la tentative est réservée avant la vérification du mot de passe.
+        lenient().when(accountCredentialsRepository.reserveFailedAttempt(any(), eq(account.getId()), anyInt(), any(), any()))
+                .thenReturn(Optional.of(new FailedAttemptReservation(credentials.getFailedAttempts() + 1, false)));
     }
 
     private User localUser() {
@@ -212,10 +233,10 @@ class HumanLoginServiceTest {
                 .isInstanceOf(AuthenticationFailedException.class)
                 .hasMessage(UNIFORM_MESSAGE);
 
-        // L'échec est compté même si la réponse externe reste muette.
-        ArgumentCaptor<AccountCredentials> captor = ArgumentCaptor.forClass(AccountCredentials.class);
-        verify(accountCredentialsRepository).save(captor.capture(), eq(ORG_ID));
-        assertThat(captor.getValue().getFailedAttempts()).isEqualTo(1);
+        // L'échec est compté (réservé avant la comparaison) même si la réponse externe reste muette.
+        verify(accountCredentialsRepository).reserveFailedAttempt(eq(new OrganizationId(ORG_ID)), eq(account.getId()),
+                eq(5), any(), any());
+        verify(accountCredentialsRepository, never()).clearFailedAttempts(any(), any(), any());
 
         verify(tokenIssuer, never()).issue(any());
     }
@@ -253,10 +274,7 @@ class HumanLoginServiceTest {
 
         service.login(command());
 
-        ArgumentCaptor<AccountCredentials> captor = ArgumentCaptor.forClass(AccountCredentials.class);
-        verify(accountCredentialsRepository).save(captor.capture(), eq(ORG_ID));
-        assertThat(captor.getValue().getFailedAttempts()).isZero();
-        assertThat(captor.getValue().getLockedUntil()).isNull();
+        verify(accountCredentialsRepository).clearFailedAttempts(eq(new OrganizationId(ORG_ID)), eq(account.getId()), any());
     }
 
     @Test
@@ -415,17 +433,5 @@ class HumanLoginServiceTest {
 
         verify(passwordHasher).matches(PASSWORD, DUMMY_HASH);
         verify(tokenIssuer, never()).issue(any());
-    }
-
-    @Test
-    void dummyHash_isGeneratedOnceAtStartup_whenNotConfigured() {
-        ReflectionTestUtils.setField(service, "dummyPasswordHash", "");
-        when(passwordHasher.hash(any())).thenReturn("$2a$generated-once");
-
-        service.initDummyPasswordHash();
-
-        assertThat(ReflectionTestUtils.getField(service, "dummyPasswordHash"))
-                .isEqualTo("$2a$generated-once");
-        verify(passwordHasher).hash(any());
     }
 }

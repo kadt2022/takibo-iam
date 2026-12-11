@@ -41,6 +41,7 @@ public enum SentinelErrorCode {
     ROLE_SCOPE_ESCALATION_DENIED,
     LAST_SPACE_ADMIN_REMOVAL_DENIED,
     SELF_DEMOTION_DENIED,
+    USER_LIFECYCLE_AUTHORITY_REQUIRED,
 
     // SPACES
     SPACE_DISABLED,
@@ -52,6 +53,10 @@ public enum SentinelErrorCode {
 
     // VALIDATION
     BAD_REQUEST,
+    // HTTP (requête que le socle web ne peut pas servir)
+    METHOD_NOT_ALLOWED,
+    UNSUPPORTED_MEDIA_TYPE,
+    NOT_ACCEPTABLE,
     OAUTH_CLIENT_PROFILE_INVALID,
 
     // GENERIC

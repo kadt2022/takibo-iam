@@ -1117,6 +1117,280 @@
               }
             }
           ]
+        },
+        {
+          "name": "201 - Utilisateur - Cible du verrouillage sequentiel creee",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{founder_access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/orgs/{{orgCode}}/spaces/{{spaceCode}}/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "orgs",
+                "{{orgCode}}",
+                "spaces",
+                "{{spaceCode}}",
+                "users"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"lockout-seq@takibo.io\",\n  \"rawPassword\": \"L0ckout!Passw0rd\",\n  \"username\": \"lockout-seq\",\n  \"firstName\": \"Seq\",\n  \"lastName\": \"Lockout\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('takiboHelpers'));",
+                  "pm.test('201 - Utilisateur - Cible du verrouillage sequentiel creee', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "401 - Login - 5e echec sequentiel pose le verrou",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"lockout-seq@takibo.io\",\n  \"password\": \"Wr0ng!Passw0rd\",\n  \"orgCode\": \"{{orgCode}}\",\n  \"spaceCode\": \"{{spaceCode}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// SEC-HUNT-02 : 4 echecs sequentiels avant cette requete, qui est le 5e.",
+                  "var base = pm.variables.get('baseUrl');",
+                  "function attempt(left) {",
+                  "    if (left === 0) { return; }",
+                  "    pm.sendRequest({ url: base + '/api/v1/auth/login', method: 'POST', header: { 'Content-Type': 'application/json' },",
+                  "        body: { mode: 'raw', raw: JSON.stringify({ email: 'lockout-seq@takibo.io', password: 'Wr0ng!Passw0rd',",
+                  "            orgCode: pm.collectionVariables.get('orgCode'), spaceCode: pm.collectionVariables.get('spaceCode') }) } },",
+                  "        function (err, res) {",
+                  "            if (err || res.code !== 401) { throw new Error('echec sequentiel attendu en 401, recu ' + (err || res.code)); }",
+                  "            attempt(left - 1);",
+                  "        });",
+                  "}",
+                  "attempt(4);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('takiboHelpers'));",
+                  "pm.test('401 - Login - 5e echec sequentiel pose le verrou', function () {",
+                  "    pm.response.to.have.status(401);",
+                  "    takibo.assertErrorContract('AUTHENTICATION_FAILED');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "401 - Login - Bon mot de passe refuse pendant le verrou",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"lockout-seq@takibo.io\",\n  \"password\": \"L0ckout!Passw0rd\",\n  \"orgCode\": \"{{orgCode}}\",\n  \"spaceCode\": \"{{spaceCode}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('takiboHelpers'));",
+                  "pm.test('401 - Login - Bon mot de passe refuse pendant le verrou', function () {",
+                  "    pm.response.to.have.status(401);",
+                  "    takibo.assertErrorContract('AUTHENTICATION_FAILED');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "201 - Utilisateur - Cible de la rafale concurrente creee",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{founder_access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/orgs/{{orgCode}}/spaces/{{spaceCode}}/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "orgs",
+                "{{orgCode}}",
+                "spaces",
+                "{{spaceCode}}",
+                "users"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"lockout-burst@takibo.io\",\n  \"rawPassword\": \"L0ckout!Passw0rd\",\n  \"username\": \"lockout-burst\",\n  \"firstName\": \"Burst\",\n  \"lastName\": \"Lockout\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('takiboHelpers'));",
+                  "pm.test('201 - Utilisateur - Cible de la rafale concurrente creee', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "401 - Login - Bon mot de passe refuse apres une rafale concurrente",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"lockout-burst@takibo.io\",\n  \"password\": \"L0ckout!Passw0rd\",\n  \"orgCode\": \"{{orgCode}}\",\n  \"spaceCode\": \"{{spaceCode}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// 30 tentatives fausses lancees en parallele ; la requete part quand toutes ont repondu.",
+                  "var base = pm.variables.get('baseUrl');",
+                  "var codes = [];",
+                  "for (var i = 0; i < 30; i++) {",
+                  "    pm.sendRequest({ url: base + '/api/v1/auth/login', method: 'POST', header: { 'Content-Type': 'application/json' },",
+                  "        body: { mode: 'raw', raw: JSON.stringify({ email: 'lockout-burst@takibo.io', password: 'Wr0ng!Passw0rd' + i,",
+                  "            orgCode: pm.collectionVariables.get('orgCode'), spaceCode: pm.collectionVariables.get('spaceCode') }) } },",
+                  "        function (err, res) {",
+                  "            codes.push(err ? 0 : res.code);",
+                  "            pm.collectionVariables.set('lockoutBurstStatuses', JSON.stringify(codes));",
+                  "        });",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('takiboHelpers'));",
+                  "// SEC-HUNT-02 : 30 echecs concurrents ne contournent pas le seuil de 5.",
+                  "pm.test('401 - Login - Bon mot de passe refuse apres une rafale concurrente', function () {",
+                  "    pm.response.to.have.status(401);",
+                  "    takibo.assertErrorContract('AUTHENTICATION_FAILED');",
+                  "});",
+                  "pm.test('401 - Login - Aucune collision concurrente ne devient une erreur 500', function () {",
+                  "    pm.expect(JSON.parse(pm.collectionVariables.get('lockoutBurstStatuses'))).to.satisfy(function (codes) {",
+                  "        return codes.length === 30 && codes.every(function (code) { return code === 401; });",
+                  "    });",
+                  "});"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
@@ -2195,6 +2469,405 @@
                   "pm.test('409 - Utilisateur - Reactivation apres desactivation refusee', function () {",
                   "    pm.response.to.have.status(409);",
                   "    takibo.assertErrorContract('INVALID_STATUS_TRANSITION');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "201 - Utilisateur - Delegue au cycle de vie cree",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{founder_access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/orgs/{{orgCode}}/spaces/{{spaceCode}}/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "orgs",
+                "{{orgCode}}",
+                "spaces",
+                "{{spaceCode}}",
+                "users"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"lifecycle-delegate@takibo.io\",\n  \"rawPassword\": \"Deleg4te!Passw0rd\",\n  \"username\": \"lifecycle-delegate\",\n  \"firstName\": \"Dana\",\n  \"lastName\": \"Delegate\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('takiboHelpers'));",
+                  "pm.test('201 - Utilisateur - Delegue au cycle de vie cree', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "pm.collectionVariables.set('lifecycleDelegateUserId', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "200 - Role - R_SPACE_USER_ADMIN delegue",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{founder_access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/orgs/{{orgCode}}/spaces/{{spaceCode}}/users/{{lifecycleDelegateUserId}}/roles",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "orgs",
+                "{{orgCode}}",
+                "spaces",
+                "{{spaceCode}}",
+                "users",
+                "{{lifecycleDelegateUserId}}",
+                "roles"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"roleCode\": \"R_SPACE_USER_ADMIN\",\n  \"reason\": \"SEC-HUNT-01\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('takiboHelpers'));",
+                  "pm.test('200 - Role - R_SPACE_USER_ADMIN delegue', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "200 - Login delegue - Pouvoir de cycle de vie dans le token",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"lifecycle-delegate@takibo.io\",\n  \"password\": \"Deleg4te!Passw0rd\",\n  \"orgCode\": \"{{orgCode}}\",\n  \"spaceCode\": \"{{spaceCode}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('takiboHelpers'));",
+                  "pm.test('200 - Login delegue - Pouvoir de cycle de vie dans le token', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    var claims = takibo.jwt(pm.response.json().accessToken);",
+                  "    pm.expect(claims.permissions).to.include('P_SPACE_USERS_LIFECYCLE');",
+                  "    pm.expect(claims.roles).to.not.include('R_SPACE_ADMIN');",
+                  "});",
+                  "pm.collectionVariables.set('lifecycle_delegate_token', pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "403 - Lifecycle - Le delegue ne desactive pas le proprietaire",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{lifecycle_delegate_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/orgs/{{orgCode}}/spaces/{{spaceCode}}/users/{{founderUserId}}/deactivate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "orgs",
+                "{{orgCode}}",
+                "spaces",
+                "{{spaceCode}}",
+                "users",
+                "{{founderUserId}}",
+                "deactivate"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('takiboHelpers'));",
+                  "// SEC-HUNT-01 : la permission ouvre la surface, l autorite de la cible la borne.",
+                  "pm.test('403 - Lifecycle - Le delegue ne desactive pas le proprietaire', function () {",
+                  "    pm.response.to.have.status(403);",
+                  "    takibo.assertErrorContract('USER_LIFECYCLE_AUTHORITY_REQUIRED');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "403 - Lifecycle - Le delegue ne suspend pas le proprietaire",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{lifecycle_delegate_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/orgs/{{orgCode}}/spaces/{{spaceCode}}/users/{{founderUserId}}/suspend",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "orgs",
+                "{{orgCode}}",
+                "spaces",
+                "{{spaceCode}}",
+                "users",
+                "{{founderUserId}}",
+                "suspend"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('takiboHelpers'));",
+                  "pm.test('403 - Lifecycle - Le delegue ne suspend pas le proprietaire', function () {",
+                  "    pm.response.to.have.status(403);",
+                  "    takibo.assertErrorContract('USER_LIFECYCLE_AUTHORITY_REQUIRED');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "200 - Utilisateur - Le proprietaire reste ACTIVE apres les refus",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{founder_access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/orgs/{{orgCode}}/spaces/{{spaceCode}}/users/{{founderUserId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "orgs",
+                "{{orgCode}}",
+                "spaces",
+                "{{spaceCode}}",
+                "users",
+                "{{founderUserId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('takiboHelpers'));",
+                  "pm.test('200 - Utilisateur - Le proprietaire reste ACTIVE apres les refus', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().status).to.eql('ACTIVE');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "409 - Lifecycle - Le delegue ne se suspend pas lui-meme",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{lifecycle_delegate_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/orgs/{{orgCode}}/spaces/{{spaceCode}}/users/{{lifecycleDelegateUserId}}/suspend",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "orgs",
+                "{{orgCode}}",
+                "spaces",
+                "{{spaceCode}}",
+                "users",
+                "{{lifecycleDelegateUserId}}",
+                "suspend"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('takiboHelpers'));",
+                  "pm.test('409 - Lifecycle - Le delegue ne se suspend pas lui-meme', function () {",
+                  "    pm.response.to.have.status(409);",
+                  "    takibo.assertErrorContract('SELF_DEMOTION_DENIED');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "200 - Lifecycle - Le proprietaire suspend le delegue",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{founder_access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/orgs/{{orgCode}}/spaces/{{spaceCode}}/users/{{lifecycleDelegateUserId}}/suspend",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "orgs",
+                "{{orgCode}}",
+                "spaces",
+                "{{spaceCode}}",
+                "users",
+                "{{lifecycleDelegateUserId}}",
+                "suspend"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('takiboHelpers'));",
+                  "pm.test('200 - Lifecycle - Le proprietaire suspend le delegue', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().status).to.eql('SUSPENDED');",
                   "});"
                 ]
               }
@@ -3391,6 +4064,551 @@
               }
             }
           ]
+        },
+        {
+          "name": "201 - Utilisateur - lastadmin-x cree",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{founder_access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/orgs/{{orgCode}}/spaces/{{spaceCode}}/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "orgs",
+                "{{orgCode}}",
+                "spaces",
+                "{{spaceCode}}",
+                "users"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"lastadmin-x@takibo.io\",\n  \"rawPassword\": \"L4stAdmin!Passw0rd\",\n  \"username\": \"lastadmin-x\",\n  \"firstName\": \"Last\",\n  \"lastName\": \"Admin\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('takiboHelpers'));",
+                  "pm.test('201 - Utilisateur - lastadmin-x cree', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "pm.collectionVariables.set('lastadminxUserId', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "201 - Utilisateur - lastadmin-y cree",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{founder_access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/orgs/{{orgCode}}/spaces/{{spaceCode}}/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "orgs",
+                "{{orgCode}}",
+                "spaces",
+                "{{spaceCode}}",
+                "users"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"lastadmin-y@takibo.io\",\n  \"rawPassword\": \"L4stAdmin!Passw0rd\",\n  \"username\": \"lastadmin-y\",\n  \"firstName\": \"Last\",\n  \"lastName\": \"Admin\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('takiboHelpers'));",
+                  "pm.test('201 - Utilisateur - lastadmin-y cree', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "pm.collectionVariables.set('lastadminyUserId', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "200 - Role - R_SPACE_ADMIN attribue a lastadmin-x",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{founder_access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/orgs/{{orgCode}}/spaces/{{spaceCode}}/users/{{lastadminxUserId}}/roles",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "orgs",
+                "{{orgCode}}",
+                "spaces",
+                "{{spaceCode}}",
+                "users",
+                "{{lastadminxUserId}}",
+                "roles"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"roleCode\": \"R_SPACE_ADMIN\",\n  \"reason\": \"SEC-HUNT-06\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('takiboHelpers'));",
+                  "pm.test('200 - Role - R_SPACE_ADMIN attribue a lastadmin-x', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "200 - Role - R_SPACE_ADMIN attribue a lastadmin-y",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{founder_access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/orgs/{{orgCode}}/spaces/{{spaceCode}}/users/{{lastadminyUserId}}/roles",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "orgs",
+                "{{orgCode}}",
+                "spaces",
+                "{{spaceCode}}",
+                "users",
+                "{{lastadminyUserId}}",
+                "roles"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"roleCode\": \"R_SPACE_ADMIN\",\n  \"reason\": \"SEC-HUNT-06\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('takiboHelpers'));",
+                  "pm.test('200 - Role - R_SPACE_ADMIN attribue a lastadmin-y', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "200 - Login - lastadmin-x administrateur du space",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"lastadmin-x@takibo.io\",\n  \"password\": \"L4stAdmin!Passw0rd\",\n  \"orgCode\": \"{{orgCode}}\",\n  \"spaceCode\": \"{{spaceCode}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('takiboHelpers'));",
+                  "pm.test('200 - Login - lastadmin-x administrateur du space', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.collectionVariables.set('lastadminx_token', pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "200 - Login - lastadmin-y administrateur du space",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"lastadmin-y@takibo.io\",\n  \"password\": \"L4stAdmin!Passw0rd\",\n  \"orgCode\": \"{{orgCode}}\",\n  \"spaceCode\": \"{{spaceCode}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('takiboHelpers'));",
+                  "pm.test('200 - Login - lastadmin-y administrateur du space', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.collectionVariables.set('lastadminy_token', pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "200 - Role - x retire le role direct du fondateur",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{lastadminx_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/orgs/{{orgCode}}/spaces/{{spaceCode}}/users/{{founderUserId}}/roles/R_SPACE_ADMIN",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "orgs",
+                "{{orgCode}}",
+                "spaces",
+                "{{spaceCode}}",
+                "users",
+                "{{founderUserId}}",
+                "roles",
+                "R_SPACE_ADMIN"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('takiboHelpers'));",
+                  "pm.test('200 - Role - x retire le role direct du fondateur', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "200 - Groupe - x retire le fondateur de G_SPACE_ADMINS, d autres administrateurs demeurent",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{lastadminx_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/orgs/{{orgCode}}/spaces/{{spaceCode}}/users/{{founderUserId}}/groups/G_SPACE_ADMINS",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "orgs",
+                "{{orgCode}}",
+                "spaces",
+                "{{spaceCode}}",
+                "users",
+                "{{founderUserId}}",
+                "groups",
+                "G_SPACE_ADMINS"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('takiboHelpers'));",
+                  "// SEC-HUNT-06 : l invariant porte sur les administrateurs effectifs (x et y), pas sur les membres du seul groupe.",
+                  "pm.test('200 - Groupe - x retire le fondateur de G_SPACE_ADMINS, d autres administrateurs demeurent', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "200 - Role - Retraits croises concurrents : un seul reussit",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{founder_access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/orgs/{{orgCode}}/spaces/{{spaceCode}}/users/{{lastadminxUserId}}/roles",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "orgs",
+                "{{orgCode}}",
+                "spaces",
+                "{{spaceCode}}",
+                "users",
+                "{{lastadminxUserId}}",
+                "roles"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var base = pm.variables.get('baseUrl');",
+                  "var users = '/api/v1/orgs/' + pm.collectionVariables.get('orgCode') + '/spaces/' + pm.collectionVariables.get('spaceCode') + '/users/';",
+                  "var codes = [];",
+                  "function remove(target, token) {",
+                  "    pm.sendRequest({ url: base + users + pm.collectionVariables.get(target) + '/roles/R_SPACE_ADMIN', method: 'DELETE',",
+                  "        header: { Authorization: 'Bearer ' + pm.collectionVariables.get(token) } }, function (err, res) {",
+                  "        codes.push(err ? 0 : res.code);",
+                  "        pm.collectionVariables.set('lastAdminRaceStatuses', JSON.stringify(codes));",
+                  "    });",
+                  "}",
+                  "remove('lastadminyUserId', 'lastadminx_token');",
+                  "remove('lastadminxUserId', 'lastadminy_token');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('takiboHelpers'));",
+                  "// SEC-HUNT-06 : x et y, seuls administrateurs effectifs, se retirent mutuellement R_SPACE_ADMIN au meme instant.",
+                  "pm.test('200 - Role - Retraits croises concurrents : un seul reussit', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    var codes = JSON.parse(pm.collectionVariables.get('lastAdminRaceStatuses')).sort();",
+                  "    pm.expect(codes, 'statuts des deux retraits').to.eql([200, 409]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "200 - Role - Le fondateur reprend R_SPACE_ADMIN",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{founder_access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/orgs/{{orgCode}}/spaces/{{spaceCode}}/users/{{founderUserId}}/roles",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "orgs",
+                "{{orgCode}}",
+                "spaces",
+                "{{spaceCode}}",
+                "users",
+                "{{founderUserId}}",
+                "roles"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"roleCode\": \"R_SPACE_ADMIN\",\n  \"reason\": \"Restauration apres SEC-HUNT-06\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('takiboHelpers'));",
+                  "pm.test('200 - Role - Le fondateur reprend R_SPACE_ADMIN', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "200 - Groupe - Le fondateur reprend G_SPACE_ADMINS",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{founder_access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/orgs/{{orgCode}}/spaces/{{spaceCode}}/users/{{founderUserId}}/groups",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "orgs",
+                "{{orgCode}}",
+                "spaces",
+                "{{spaceCode}}",
+                "users",
+                "{{founderUserId}}",
+                "groups"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"groupCode\": \"G_SPACE_ADMINS\",\n  \"reason\": \"Restauration apres SEC-HUNT-06\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('takiboHelpers'));",
+                  "pm.test('200 - Groupe - Le fondateur reprend G_SPACE_ADMINS', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
@@ -4081,7 +5299,26 @@
           ]
         },
         {
-          "name": "403 - Frontiere membership - Token de l organisation 2 refuse sur un space de l organisation 1",
+          "name": "403 - Frontiere creation - Token de l organisation 2 refuse sur un space de l organisation 1",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('takiboHelpers'));",
+                  "pm.test('403 - Frontiere creation - Token de l organisation 2 refuse sur un space de l organisation 1', function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});",
+                  "pm.test('403 - Frontiere creation - Token de l organisation 2 refuse sur un space de l organisation 1 - code public', function () {",
+                  "    pm.expect(pm.response.json().code).to.eql('ACCESS_DENIED');",
+                  "});",
+                  "// Report de la route historique supprimee (SEC-TMS-06) sur la route lisible : le corps est valide pour que",
+                  "// seule la frontiere (SpaceOwnershipGuard, ORG_MISMATCH) puisse refuser."
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "POST",
             "header": [
@@ -4095,73 +5332,28 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/spaces/{{spaceId}}/users",
+              "raw": "{{baseUrl}}/api/v1/orgs/{{orgCode}}/spaces/{{spaceCode}}/users",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "api",
+                "v1",
+                "orgs",
+                "{{orgCode}}",
                 "spaces",
-                "{{spaceId}}",
+                "{{spaceCode}}",
                 "users"
               ]
             },
             "body": {
               "mode": "raw",
-              "raw": "{}"
+              "raw": "{\n  \"email\": \"frontiere1@takibo.io\",\n  \"rawPassword\": \"An0ther!Passw0rd\",\n  \"username\": \"frontiere1\",\n  \"firstName\": \"Frontiere\",\n  \"lastName\": \"Membership\"\n}"
             }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "eval(pm.collectionVariables.get('takiboHelpers'));",
-                  "pm.test('403 - Frontiere membership - Token de l organisation 2 refuse sur un space de l organisation 1', function () {",
-                  "    pm.response.to.have.status(403);",
-                  "});",
-                  "pm.test('403 - Frontiere membership - Token de l organisation 2 refuse sur un space de l organisation 1 - code public', function () {",
-                  "    pm.expect(pm.response.json().code).to.eql('ACCESS_DENIED');",
-                  "});",
-                  "// SEC-TMS-06 : la non-appartenance a l organisation du space est un refus 403 public generique.",
-                  "// Avant SEC-TMS-06 l exception du filtre boundary n atteignait pas Sentinel et produisait un 500."
-                ]
-              }
-            }
-          ]
+          }
         },
         {
-          "name": "403 - Frontiere membership - Token SPACE de l organisation 1 refuse sur un space de l organisation 2",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{founder_access_token}}"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/spaces/{{spaceId2}}/users",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "spaces",
-                "{{spaceId2}}",
-                "users"
-              ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{}"
-            }
-          },
+          "name": "403 - Frontiere creation - Token SPACE de l organisation 1 refuse sur un space de l organisation 2",
           "event": [
             {
               "listen": "test",
@@ -4169,20 +5361,17 @@
                 "type": "text/javascript",
                 "exec": [
                   "eval(pm.collectionVariables.get('takiboHelpers'));",
-                  "pm.test('403 - Frontiere membership - Token SPACE de l organisation 1 refuse sur un space de l organisation 2', function () {",
+                  "pm.test('403 - Frontiere creation - Token SPACE de l organisation 1 refuse sur un space de l organisation 2', function () {",
                   "    pm.response.to.have.status(403);",
                   "});",
-                  "pm.test('403 - Frontiere membership - Token SPACE de l organisation 1 refuse sur un space de l organisation 2 - code public', function () {",
+                  "pm.test('403 - Frontiere creation - Token SPACE de l organisation 1 refuse sur un space de l organisation 2 - code public', function () {",
                   "    pm.expect(pm.response.json().code).to.eql('ACCESS_DENIED');",
                   "});",
                   "// Meme contrat dans l autre sens : une appartenance a O ne donne rien dans X."
                 ]
               }
             }
-          ]
-        },
-        {
-          "name": "404 - Frontiere membership - Space inexistant distingue d un refus",
+          ],
           "request": {
             "method": "POST",
             "header": [
@@ -4196,22 +5385,28 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/spaces/00000000-0000-0000-0000-0000000000ff/users",
+              "raw": "{{baseUrl}}/api/v1/orgs/{{orgCode2}}/spaces/{{spaceCode}}/users",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "api",
+                "v1",
+                "orgs",
+                "{{orgCode2}}",
                 "spaces",
-                "00000000-0000-0000-0000-0000000000ff",
+                "{{spaceCode}}",
                 "users"
               ]
             },
             "body": {
               "mode": "raw",
-              "raw": "{}"
+              "raw": "{\n  \"email\": \"frontiere2@takibo.io\",\n  \"rawPassword\": \"An0ther!Passw0rd\",\n  \"username\": \"frontiere2\",\n  \"firstName\": \"Frontiere\",\n  \"lastName\": \"Membership\"\n}"
             }
-          },
+          }
+        },
+        {
+          "name": "404 - Frontiere creation - Space inexistant distingue d un refus",
           "event": [
             {
               "listen": "test",
@@ -4219,20 +5414,69 @@
                 "type": "text/javascript",
                 "exec": [
                   "eval(pm.collectionVariables.get('takiboHelpers'));",
-                  "pm.test('404 - Frontiere membership - Space inexistant distingue d un refus', function () {",
+                  "pm.test('404 - Frontiere creation - Space inexistant distingue d un refus', function () {",
                   "    pm.response.to.have.status(404);",
                   "});",
-                  "pm.test('404 - Frontiere membership - Space inexistant distingue d un refus - code public', function () {",
+                  "pm.test('404 - Frontiere creation - Space inexistant distingue d un refus - code public', function () {",
                   "    pm.expect(pm.response.json().code).to.eql('SPACE_NOT_FOUND');",
                   "});",
-                  "// Seule l absence reelle du space donne SPACE_NOT_FOUND ; une panne n est jamais presentee comme une absence."
+                  "// Seule l absence reelle du space donne 404 ; une panne n est jamais presentee comme une absence."
                 ]
               }
             }
-          ]
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{founder_access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/orgs/{{orgCode}}/spaces/space-inexistant/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "orgs",
+                "{{orgCode}}",
+                "spaces",
+                "space-inexistant",
+                "users"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"frontiere3@takibo.io\",\n  \"rawPassword\": \"An0ther!Passw0rd\",\n  \"username\": \"frontiere3\",\n  \"firstName\": \"Frontiere\",\n  \"lastName\": \"Membership\"\n}"
+            }
+          }
         },
         {
-          "name": "401 - Frontiere membership - Sans token refuse",
+          "name": "401 - Frontiere creation - Sans token refuse",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('takiboHelpers'));",
+                  "pm.test('401 - Frontiere creation - Sans token refuse', function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});",
+                  "pm.test('401 - Frontiere creation - Sans token refuse - code public', function () {",
+                  "    pm.expect(pm.response.json().code).to.eql('AUTHENTICATION_FAILED');",
+                  "});"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "POST",
             "header": [
@@ -4242,22 +5486,28 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/spaces/{{spaceId}}/users",
+              "raw": "{{baseUrl}}/api/v1/orgs/{{orgCode}}/spaces/{{spaceCode}}/users",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "api",
+                "v1",
+                "orgs",
+                "{{orgCode}}",
                 "spaces",
-                "{{spaceId}}",
+                "{{spaceCode}}",
                 "users"
               ]
             },
             "body": {
               "mode": "raw",
-              "raw": "{}"
+              "raw": "{\n  \"email\": \"frontiere4@takibo.io\",\n  \"rawPassword\": \"An0ther!Passw0rd\",\n  \"username\": \"frontiere4\",\n  \"firstName\": \"Frontiere\",\n  \"lastName\": \"Membership\"\n}"
             }
-          },
+          }
+        },
+        {
+          "name": "403 - Frontiere creation - Token ORGANIZATION refuse sur la creation SPACE",
           "event": [
             {
               "listen": "test",
@@ -4265,19 +5515,17 @@
                 "type": "text/javascript",
                 "exec": [
                   "eval(pm.collectionVariables.get('takiboHelpers'));",
-                  "pm.test('401 - Frontiere membership - Sans token refuse', function () {",
-                  "    pm.response.to.have.status(401);",
+                  "pm.test('403 - Frontiere creation - Token ORGANIZATION refuse sur la creation SPACE', function () {",
+                  "    pm.response.to.have.status(403);",
                   "});",
-                  "pm.test('401 - Frontiere membership - Sans token refuse - code public', function () {",
-                  "    pm.expect(pm.response.json().code).to.eql('AUTHENTICATION_FAILED');",
-                  "});"
+                  "pm.test('403 - Frontiere creation - Token ORGANIZATION refuse sur la creation SPACE - code public', function () {",
+                  "    pm.expect(pm.response.json().code).to.eql('ACCESS_DENIED');",
+                  "});",
+                  "// Garde-fou : l appartenance a l organisation ne vaut jamais contexte SPACE (SPACE_CONTEXT_REQUIRED)."
                 ]
               }
             }
-          ]
-        },
-        {
-          "name": "403 - Frontiere membership - Token ORGANIZATION refuse sur la route SPACE legacy",
+          ],
           "request": {
             "method": "POST",
             "header": [
@@ -4291,22 +5539,28 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/spaces/{{spaceId}}/users",
+              "raw": "{{baseUrl}}/api/v1/orgs/{{orgCode}}/spaces/{{spaceCode}}/users",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "api",
+                "v1",
+                "orgs",
+                "{{orgCode}}",
                 "spaces",
-                "{{spaceId}}",
+                "{{spaceCode}}",
                 "users"
               ]
             },
             "body": {
               "mode": "raw",
-              "raw": "{}"
+              "raw": "{\n  \"email\": \"frontiere5@takibo.io\",\n  \"rawPassword\": \"An0ther!Passw0rd\",\n  \"username\": \"frontiere5\",\n  \"firstName\": \"Frontiere\",\n  \"lastName\": \"Membership\"\n}"
             }
-          },
+          }
+        },
+        {
+          "name": "403 - Frontiere creation - Token du space A refuse sur le space B de la meme organisation",
           "event": [
             {
               "listen": "test",
@@ -4314,20 +5568,17 @@
                 "type": "text/javascript",
                 "exec": [
                   "eval(pm.collectionVariables.get('takiboHelpers'));",
-                  "pm.test('403 - Frontiere membership - Token ORGANIZATION refuse sur la route SPACE legacy', function () {",
+                  "pm.test('403 - Frontiere creation - Token du space A refuse sur le space B de la meme organisation', function () {",
                   "    pm.response.to.have.status(403);",
                   "});",
-                  "pm.test('403 - Frontiere membership - Token ORGANIZATION refuse sur la route SPACE legacy - code public', function () {",
+                  "pm.test('403 - Frontiere creation - Token du space A refuse sur le space B de la meme organisation - code public', function () {",
                   "    pm.expect(pm.response.json().code).to.eql('ACCESS_DENIED');",
                   "});",
-                  "// Garde-fou de non-regression : l appartenance a l organisation ne vaut jamais permission ni contexte SPACE."
+                  "// SPACE_CONTEXT_MISMATCH : meme R_ORG_OWNER ne sort pas du space porte par son token."
                 ]
               }
             }
-          ]
-        },
-        {
-          "name": "403 - Frontiere membership - Token du space A refuse sur le space B de la meme organisation",
+          ],
           "request": {
             "method": "POST",
             "header": [
@@ -4341,22 +5592,28 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/spaces/{{spaceIdB}}/users",
+              "raw": "{{baseUrl}}/api/v1/orgs/{{orgCode}}/spaces/{{spaceCodeB}}/users",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "api",
+                "v1",
+                "orgs",
+                "{{orgCode}}",
                 "spaces",
-                "{{spaceIdB}}",
+                "{{spaceCodeB}}",
                 "users"
               ]
             },
             "body": {
               "mode": "raw",
-              "raw": "{}"
+              "raw": "{\n  \"email\": \"frontiere6@takibo.io\",\n  \"rawPassword\": \"An0ther!Passw0rd\",\n  \"username\": \"frontiere6\",\n  \"firstName\": \"Frontiere\",\n  \"lastName\": \"Membership\"\n}"
             }
-          },
+          }
+        },
+        {
+          "name": "403 - Frontiere creation - Employe sans pouvoir refuse",
           "event": [
             {
               "listen": "test",
@@ -4364,19 +5621,16 @@
                 "type": "text/javascript",
                 "exec": [
                   "eval(pm.collectionVariables.get('takiboHelpers'));",
-                  "pm.test('403 - Frontiere membership - Token du space A refuse sur le space B de la meme organisation', function () {",
+                  "pm.test('403 - Frontiere creation - Employe sans pouvoir refuse', function () {",
                   "    pm.response.to.have.status(403);",
                   "});",
-                  "pm.test('403 - Frontiere membership - Token du space A refuse sur le space B de la meme organisation - code public', function () {",
+                  "pm.test('403 - Frontiere creation - Employe sans pouvoir refuse - code public', function () {",
                   "    pm.expect(pm.response.json().code).to.eql('ACCESS_DENIED');",
                   "});"
                 ]
               }
             }
-          ]
-        },
-        {
-          "name": "403 - Frontiere membership - Employe sans pouvoir refuse sur la route SPACE legacy",
+          ],
           "request": {
             "method": "POST",
             "header": [
@@ -4390,71 +5644,28 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/spaces/{{spaceId}}/users",
+              "raw": "{{baseUrl}}/api/v1/orgs/{{orgCode}}/spaces/{{spaceCode}}/users",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "api",
+                "v1",
+                "orgs",
+                "{{orgCode}}",
                 "spaces",
-                "{{spaceId}}",
+                "{{spaceCode}}",
                 "users"
               ]
             },
             "body": {
               "mode": "raw",
-              "raw": "{}"
+              "raw": "{\n  \"email\": \"frontiere7@takibo.io\",\n  \"rawPassword\": \"An0ther!Passw0rd\",\n  \"username\": \"frontiere7\",\n  \"firstName\": \"Frontiere\",\n  \"lastName\": \"Membership\"\n}"
             }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "eval(pm.collectionVariables.get('takiboHelpers'));",
-                  "pm.test('403 - Frontiere membership - Employe sans pouvoir refuse sur la route SPACE legacy', function () {",
-                  "    pm.response.to.have.status(403);",
-                  "});",
-                  "pm.test('403 - Frontiere membership - Employe sans pouvoir refuse sur la route SPACE legacy - code public', function () {",
-                  "    pm.expect(pm.response.json().code).to.eql('ACCESS_DENIED');",
-                  "});"
-                ]
-              }
-            }
-          ]
+          }
         },
         {
-          "name": "400 - Frontiere membership - Token SPACE du membre franchit la frontiere",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{founder_access_token}}"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/spaces/{{spaceId}}/users",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "spaces",
-                "{{spaceId}}",
-                "users"
-              ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{}"
-            }
-          },
+          "name": "400 - Frontiere creation - Token SPACE du membre franchit la frontiere",
           "event": [
             {
               "listen": "test",
@@ -4462,10 +5673,10 @@
                 "type": "text/javascript",
                 "exec": [
                   "eval(pm.collectionVariables.get('takiboHelpers'));",
-                  "pm.test('400 - Frontiere membership - Token SPACE du membre franchit la frontiere', function () {",
+                  "pm.test('400 - Frontiere creation - Token SPACE du membre franchit la frontiere', function () {",
                   "    pm.response.to.have.status(400);",
                   "});",
-                  "pm.test('400 - Frontiere membership - Token SPACE du membre franchit la frontiere - code public', function () {",
+                  "pm.test('400 - Frontiere creation - Token SPACE du membre franchit la frontiere - code public', function () {",
                   "    pm.expect(pm.response.json().code).to.eql('USER_CREATION_ERROR');",
                   "});",
                   "// Le corps vide est volontaire : 400 prouve que la frontiere et les gardes ont laisse passer le membre",
@@ -4473,10 +5684,7 @@
                 ]
               }
             }
-          ]
-        },
-        {
-          "name": "400 - Frontiere membership - UUID de space invalide rejete par le contrat de route",
+          ],
           "request": {
             "method": "POST",
             "header": [
@@ -4490,14 +5698,17 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/spaces/not-a-uuid/users",
+              "raw": "{{baseUrl}}/api/v1/orgs/{{orgCode}}/spaces/{{spaceCode}}/users",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "api",
+                "v1",
+                "orgs",
+                "{{orgCode}}",
                 "spaces",
-                "not-a-uuid",
+                "{{spaceCode}}",
                 "users"
               ]
             },
@@ -4505,7 +5716,10 @@
               "mode": "raw",
               "raw": "{}"
             }
-          },
+          }
+        },
+        {
+          "name": "403 - Route historique supprimee - POST /api/spaces/{spaceId}/users refuse",
           "event": [
             {
               "listen": "test",
@@ -4513,17 +5727,91 @@
                 "type": "text/javascript",
                 "exec": [
                   "eval(pm.collectionVariables.get('takiboHelpers'));",
-                  "pm.test('400 - Frontiere membership - UUID de space invalide rejete par le contrat de route', function () {",
-                  "    pm.response.to.have.status(400);",
+                  "pm.test('403 - Route historique supprimee - POST /api/spaces/{spaceId}/users refuse', function () {",
+                  "    pm.response.to.have.status(403);",
                   "});",
-                  "pm.test('400 - Frontiere membership - UUID de space invalide rejete par le contrat de route - code public', function () {",
-                  "    pm.expect(pm.response.json().code).to.eql('BAD_REQUEST');",
+                  "pm.test('403 - Route historique supprimee - POST /api/spaces/{spaceId}/users refuse - code public', function () {",
+                  "    pm.expect(pm.response.json().code).to.eql('ACCESS_DENIED');",
                   "});",
-                  "// Caracterisation (D13) : le filtre boundary ne s active pas sur un UUID invalide ; la route le rejette."
+                  "// La route n existe plus : elle tombe dans le refus par defaut de la chaine API (denyAll), sans traitement special."
                 ]
               }
             }
-          ]
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{founder_access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/spaces/{{spaceId}}/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "spaces",
+                "{{spaceId}}",
+                "users"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"frontiere9@takibo.io\",\n  \"rawPassword\": \"An0ther!Passw0rd\",\n  \"username\": \"frontiere9\",\n  \"firstName\": \"Frontiere\",\n  \"lastName\": \"Membership\"\n}"
+            }
+          }
+        },
+        {
+          "name": "401 - Route historique supprimee - Sans token refuse",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('takiboHelpers'));",
+                  "pm.test('401 - Route historique supprimee - Sans token refuse', function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});",
+                  "pm.test('401 - Route historique supprimee - Sans token refuse - code public', function () {",
+                  "    pm.expect(pm.response.json().code).to.eql('AUTHENTICATION_FAILED');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/spaces/{{spaceId}}/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "spaces",
+                "{{spaceId}}",
+                "users"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"frontiere10@takibo.io\",\n  \"rawPassword\": \"An0ther!Passw0rd\",\n  \"username\": \"frontiere10\",\n  \"firstName\": \"Frontiere\",\n  \"lastName\": \"Membership\"\n}"
+            }
+          }
         },
         {
           "name": "403 - Plateforme - Token PLATFORM refuse sur les utilisateurs tenant",
@@ -5452,6 +6740,469 @@
               }
             }
           ]
+        },
+        {
+          "name": "400 - Authorize - Client machine vers une URI d attaquant refuse sur place",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/oauth2/authorize?response_type=code&client_id=bvt-client-{{runId}}&redirect_uri=https%3A%2F%2Fredirect-probe.invalid%2Fphish&state=bvt",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "oauth2",
+                "authorize"
+              ],
+              "query": [
+                {
+                  "key": "response_type",
+                  "value": "code"
+                },
+                {
+                  "key": "client_id",
+                  "value": "bvt-client-{{runId}}"
+                },
+                {
+                  "key": "redirect_uri",
+                  "value": "https%3A%2F%2Fredirect-probe.invalid%2Fphish"
+                },
+                {
+                  "key": "state",
+                  "value": "bvt"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('takiboHelpers'));",
+                  "// SEC-TAS-04 : aucune URI non enregistree n'est une destination, meme pour une erreur.",
+                  "pm.test('400 - Authorize - Client machine vers une URI d attaquant refuse sur place', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "    pm.expect(pm.response.headers.has('Location'), 'aucune redirection').to.be.false;",
+                  "    pm.expect(pm.response.text()).to.not.include('redirect-probe');",
+                  "});",
+                  "pm.test('Erreur OAuth2 unauthorized_client ecrite sur place', function () {",
+                  "    pm.expect(pm.response.json().error).to.eql('unauthorized_client');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "400 - Authorize - Client machine sans redirect_uri refuse sans erreur 500",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/oauth2/authorize?response_type=code&client_id=bvt-client-{{runId}}&state=bvt",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "oauth2",
+                "authorize"
+              ],
+              "query": [
+                {
+                  "key": "response_type",
+                  "value": "code"
+                },
+                {
+                  "key": "client_id",
+                  "value": "bvt-client-{{runId}}"
+                },
+                {
+                  "key": "state",
+                  "value": "bvt"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('takiboHelpers'));",
+                  "// SEC-TAS-04 : aucune URI non enregistree n'est une destination, meme pour une erreur.",
+                  "pm.test('400 - Authorize - Client machine sans redirect_uri refuse sans erreur 500', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "    pm.expect(pm.response.headers.has('Location'), 'aucune redirection').to.be.false;",
+                  "    pm.expect(pm.response.text()).to.not.include('redirect-probe');",
+                  "});",
+                  "pm.test('Erreur OAuth2 unauthorized_client ecrite sur place', function () {",
+                  "    pm.expect(pm.response.json().error).to.eql('unauthorized_client');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "400 - Authorize - Client plateforme vers une URI d attaquant refuse sur place",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/oauth2/authorize?response_type=code&client_id=postman-client&redirect_uri=https%3A%2F%2Fredirect-probe.invalid%2Fphish&state=bvt",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "oauth2",
+                "authorize"
+              ],
+              "query": [
+                {
+                  "key": "response_type",
+                  "value": "code"
+                },
+                {
+                  "key": "client_id",
+                  "value": "postman-client"
+                },
+                {
+                  "key": "redirect_uri",
+                  "value": "https%3A%2F%2Fredirect-probe.invalid%2Fphish"
+                },
+                {
+                  "key": "state",
+                  "value": "bvt"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('takiboHelpers'));",
+                  "// SEC-TAS-04 : aucune URI non enregistree n'est une destination, meme pour une erreur.",
+                  "pm.test('400 - Authorize - Client plateforme vers une URI d attaquant refuse sur place', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "    pm.expect(pm.response.headers.has('Location'), 'aucune redirection').to.be.false;",
+                  "    pm.expect(pm.response.text()).to.not.include('redirect-probe');",
+                  "});",
+                  "pm.test('Erreur OAuth2 unauthorized_client ecrite sur place', function () {",
+                  "    pm.expect(pm.response.json().error).to.eql('unauthorized_client');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "400 - Authorize - Client inconnu refuse sur place",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/oauth2/authorize?response_type=code&client_id=bvt-inconnu-{{runId}}&redirect_uri=https%3A%2F%2Fredirect-probe.invalid%2Fphish",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "oauth2",
+                "authorize"
+              ],
+              "query": [
+                {
+                  "key": "response_type",
+                  "value": "code"
+                },
+                {
+                  "key": "client_id",
+                  "value": "bvt-inconnu-{{runId}}"
+                },
+                {
+                  "key": "redirect_uri",
+                  "value": "https%3A%2F%2Fredirect-probe.invalid%2Fphish"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('takiboHelpers'));",
+                  "// SEC-TAS-04 : aucune URI non enregistree n'est une destination, meme pour une erreur.",
+                  "pm.test('400 - Authorize - Client inconnu refuse sur place', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "    pm.expect(pm.response.headers.has('Location'), 'aucune redirection').to.be.false;",
+                  "    pm.expect(pm.response.text()).to.not.include('redirect-probe');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "201 - Client - Client web authorization_code cree",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{founder_access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/orgs/{{organizationId}}/spaces/{{spaceId}}/clients",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "orgs",
+                "{{organizationId}}",
+                "spaces",
+                "{{spaceId}}",
+                "clients"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"clientId\": \"bvt-web-{{runId}}\",\n  \"clientName\": \"BVT Web\",\n  \"clientType\": \"CONFIDENTIAL\",\n  \"grantTypes\": [\"authorization_code\"],\n  \"redirectUris\": [\"https://app.bvt.test/callback\"],\n  \"scopes\": [\"api.read\"]\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('takiboHelpers'));",
+                  "pm.test('201 - Client - Client web authorization_code cree', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "400 - Authorize - Client web vers une URI non enregistree refuse sur place",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/oauth2/authorize?response_type=code&client_id=bvt-web-{{runId}}&redirect_uri=https%3A%2F%2Fredirect-probe.invalid%2Fphish&state=bvt&code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM&code_challenge_method=S256",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "oauth2",
+                "authorize"
+              ],
+              "query": [
+                {
+                  "key": "response_type",
+                  "value": "code"
+                },
+                {
+                  "key": "client_id",
+                  "value": "bvt-web-{{runId}}"
+                },
+                {
+                  "key": "redirect_uri",
+                  "value": "https%3A%2F%2Fredirect-probe.invalid%2Fphish"
+                },
+                {
+                  "key": "state",
+                  "value": "bvt"
+                },
+                {
+                  "key": "code_challenge",
+                  "value": "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"
+                },
+                {
+                  "key": "code_challenge_method",
+                  "value": "S256"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('takiboHelpers'));",
+                  "// SEC-TAS-04 : aucune URI non enregistree n'est une destination, meme pour une erreur.",
+                  "pm.test('400 - Authorize - Client web vers une URI non enregistree refuse sur place', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "    pm.expect(pm.response.headers.has('Location'), 'aucune redirection').to.be.false;",
+                  "    pm.expect(pm.response.text()).to.not.include('redirect-probe');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "400 - Authorize - Client web vers une variante de son URI refuse sur place",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/oauth2/authorize?response_type=code&client_id=bvt-web-{{runId}}&redirect_uri=https%3A%2F%2Fapp.bvt.test%2Fcallback%3Fnext%3Dhttps%3A%2F%2Fredirect-probe.invalid&state=bvt&code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM&code_challenge_method=S256",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "oauth2",
+                "authorize"
+              ],
+              "query": [
+                {
+                  "key": "response_type",
+                  "value": "code"
+                },
+                {
+                  "key": "client_id",
+                  "value": "bvt-web-{{runId}}"
+                },
+                {
+                  "key": "redirect_uri",
+                  "value": "https%3A%2F%2Fapp.bvt.test%2Fcallback%3Fnext%3Dhttps%3A%2F%2Fredirect-probe.invalid"
+                },
+                {
+                  "key": "state",
+                  "value": "bvt"
+                },
+                {
+                  "key": "code_challenge",
+                  "value": "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"
+                },
+                {
+                  "key": "code_challenge_method",
+                  "value": "S256"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('takiboHelpers'));",
+                  "// SEC-TAS-04 : aucune URI non enregistree n'est une destination, meme pour une erreur.",
+                  "pm.test('400 - Authorize - Client web vers une variante de son URI refuse sur place', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "    pm.expect(pm.response.headers.has('Location'), 'aucune redirection').to.be.false;",
+                  "    pm.expect(pm.response.text()).to.not.include('redirect-probe');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "401 - Authorize - Client web avec son URI exige un utilisateur authentifie",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/oauth2/authorize?response_type=code&client_id=bvt-web-{{runId}}&redirect_uri=https%3A%2F%2Fapp.bvt.test%2Fcallback&state=bvt&scope=api.read&code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM&code_challenge_method=S256",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "oauth2",
+                "authorize"
+              ],
+              "query": [
+                {
+                  "key": "response_type",
+                  "value": "code"
+                },
+                {
+                  "key": "client_id",
+                  "value": "bvt-web-{{runId}}"
+                },
+                {
+                  "key": "redirect_uri",
+                  "value": "https%3A%2F%2Fapp.bvt.test%2Fcallback"
+                },
+                {
+                  "key": "state",
+                  "value": "bvt"
+                },
+                {
+                  "key": "scope",
+                  "value": "api.read"
+                },
+                {
+                  "key": "code_challenge",
+                  "value": "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"
+                },
+                {
+                  "key": "code_challenge_method",
+                  "value": "S256"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('takiboHelpers'));",
+                  "// SEC-TAS-04 : aucune URI non enregistree n'est une destination, meme pour une erreur.",
+                  "pm.test('401 - Authorize - Client web avec son URI exige un utilisateur authentifie', function () {",
+                  "    pm.response.to.have.status(401);",
+                  "    pm.expect(pm.response.headers.has('Location'), 'aucune redirection').to.be.false;",
+                  "    pm.expect(pm.response.text()).to.not.include('redirect-probe');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
         },
         {
           "name": "400 - Client - client_credentials refuse toute URI de redirection",
@@ -6418,6 +8169,240 @@
                   "pm.test('200 - Introspection - La revocation n a pas touche le jeton de la collection', function () {",
                   "    // La revocation porte sur un jeton, pas sur le client : le jeton emis en",
                   "    // section 00, du meme client, doit rester actif.",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().active).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "201 - Client - Client tenant dedie a l introspection",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{founder_access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/orgs/{{organizationId}}/spaces/{{spaceId}}/clients",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "orgs",
+                "{{organizationId}}",
+                "spaces",
+                "{{spaceId}}",
+                "clients"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"clientId\": \"bvt-intro-{{runId}}\",\n  \"clientName\": \"BVT Introspection\",\n  \"clientType\": \"CONFIDENTIAL\",\n  \"grantTypes\": [\"client_credentials\"],\n  \"scopes\": [\"api.read\"]\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('takiboHelpers'));",
+                  "pm.test('201 - Client - Client tenant dedie a l introspection', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "pm.collectionVariables.set('introClientSecret', pm.response.json().oneTimePlainSecret);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "200 - Introspection - Un client tenant n apprend rien de plus que le jeton qu il detient",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/oauth2/introspect",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "oauth2",
+                "introspect"
+              ]
+            },
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "token",
+                  "value": "{{platform_access_token}}"
+                }
+              ]
+            },
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "bvt-intro-{{runId}}"
+                },
+                {
+                  "key": "password",
+                  "value": "{{introClientSecret}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('takiboHelpers'));",
+                  "// SEC-HUNT-05 : la reponse ne contient que les claims du JWT, plus active, client_id et token_type.",
+                  "pm.test('200 - Introspection - Un client tenant n apprend rien de plus que le jeton qu il detient', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    var body = pm.response.json();",
+                  "    var claims = takibo.jwt(pm.collectionVariables.get('platform_access_token'));",
+                  "    pm.expect(body.active).to.eql(true);",
+                  "    Object.keys(body).forEach(function (field) {",
+                  "        if (['active', 'client_id', 'token_type'].indexOf(field) < 0) {",
+                  "            pm.expect(claims, 'champ hors du JWT : ' + field).to.have.property(field);",
+                  "        }",
+                  "    });",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "400 - Revocation - Un client tenant ne revoque pas le jeton d un autre client",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/oauth2/revoke",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "oauth2",
+                "revoke"
+              ]
+            },
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "token",
+                  "value": "{{platform_access_token}}"
+                }
+              ]
+            },
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "bvt-intro-{{runId}}"
+                },
+                {
+                  "key": "password",
+                  "value": "{{introClientSecret}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('takiboHelpers'));",
+                  "pm.test('400 - Revocation - Un client tenant ne revoque pas le jeton d un autre client', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "200 - Introspection - Le jeton plateforme reste actif apres la tentative",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/oauth2/introspect",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "oauth2",
+                "introspect"
+              ]
+            },
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "token",
+                  "value": "{{platform_access_token}}"
+                }
+              ]
+            },
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "postman-client"
+                },
+                {
+                  "key": "password",
+                  "value": "{{postmanSecret}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "eval(pm.collectionVariables.get('takiboHelpers'));",
+                  "pm.test('200 - Introspection - Le jeton plateforme reste actif apres la tentative', function () {",
                   "    pm.response.to.have.status(200);",
                   "    pm.expect(pm.response.json().active).to.eql(true);",
                   "});"

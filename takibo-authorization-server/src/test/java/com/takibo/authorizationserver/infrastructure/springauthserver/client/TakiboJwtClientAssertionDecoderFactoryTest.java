@@ -13,6 +13,8 @@ import org.springframework.security.oauth2.core.AuthorizationGrantType;
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
 import org.springframework.security.oauth2.jose.jws.SignatureAlgorithm;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.jwt.JwtException;
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClient;
 import org.springframework.security.oauth2.server.authorization.context.AuthorizationServerContext;
 import org.springframework.security.oauth2.server.authorization.context.AuthorizationServerContextHolder;
@@ -63,7 +65,7 @@ class TakiboJwtClientAssertionDecoderFactoryTest {
                         .build());
         assertion.sign(new RSASSASigner((RSAPrivateKey) keyPair.getPrivate()));
 
-        TakiboJwtClientAssertionDecoderFactory factory = new TakiboJwtClientAssertionDecoderFactory();
+        TakiboJwtClientAssertionDecoderFactory factory = new TakiboJwtClientAssertionDecoderFactory(JwksFetchClients.defaults());
         var decoder = factory.createDecoder(client);
         Jwt decoded = decoder.decode(assertion.serialize());
 
@@ -72,10 +74,31 @@ class TakiboJwtClientAssertionDecoderFactoryTest {
         assertThat(factory.createDecoder(client)).isSameAs(decoder);
     }
 
+    /**
+     * Un JWK intégré enregistré avant la règle « RSA ≥ 2048 bits » reste en base : la
+     * vérification doit l'écarter au moment de l'authentification, pas seulement à
+     * l'enregistrement.
+     */
+    @Test
+    void an_embedded_rsa_key_shorter_than_2048_bits_never_verifies_an_assertion() throws Exception {
+        KeyPairGenerator generator = KeyPairGenerator.getInstance("RSA");
+        generator.initialize(1024);
+        KeyPair weak = generator.generateKeyPair();
+        RSAKey weakPublicJwk = new RSAKey.Builder((RSAPublicKey) weak.getPublic()).keyID("weak-key").build();
+        RegisteredClient client = registeredClient(new JWKSet(weakPublicJwk).toString());
+        setAuthorizationServerContext();
+        String assertion = signedAssertion(client, "weak-key", new RSASSASigner((RSAPrivateKey) weak.getPrivate(), true));
+        JwtDecoder decoder = new TakiboJwtClientAssertionDecoderFactory(JwksFetchClients.defaults()).createDecoder(client);
+
+        assertThatThrownBy(() -> decoder.decode(assertion))
+                .as("une clé RSA de 1024 bits ne doit authentifier aucun client")
+                .isInstanceOf(JwtException.class);
+    }
+
     @Test
     void rejects_malformed_embedded_jwk_set_as_invalid_client() {
         RegisteredClient client = registeredClient("not-json");
-        TakiboJwtClientAssertionDecoderFactory factory = new TakiboJwtClientAssertionDecoderFactory();
+        TakiboJwtClientAssertionDecoderFactory factory = new TakiboJwtClientAssertionDecoderFactory(JwksFetchClients.defaults());
 
         assertThatThrownBy(() -> factory.createDecoder(client))
                 .isInstanceOf(OAuth2AuthenticationException.class)
@@ -84,7 +107,7 @@ class TakiboJwtClientAssertionDecoderFactoryTest {
     }
 
     @Test
-    void delegates_remote_jwk_set_url_to_standard_factory() {
+    void builds_remote_jwk_set_decoder_through_the_jwks_fetch_client() {
         RegisteredClient client = RegisteredClient.withId("remote-client-id")
                 .clientId("remote-client")
                 .authorizationGrantType(AuthorizationGrantType.CLIENT_CREDENTIALS)
@@ -94,7 +117,7 @@ class TakiboJwtClientAssertionDecoderFactoryTest {
                         .build())
                 .build();
 
-        assertThat(new TakiboJwtClientAssertionDecoderFactory().createDecoder(client)).isNotNull();
+        assertThat(new TakiboJwtClientAssertionDecoderFactory(JwksFetchClients.defaults()).createDecoder(client)).isNotNull();
     }
 
     @Test
@@ -116,7 +139,7 @@ class TakiboJwtClientAssertionDecoderFactoryTest {
                         .build())
                 .build();
         RegisteredClient emptyKeySet = registeredClient("{\"keys\":[]}");
-        TakiboJwtClientAssertionDecoderFactory factory = new TakiboJwtClientAssertionDecoderFactory();
+        TakiboJwtClientAssertionDecoderFactory factory = new TakiboJwtClientAssertionDecoderFactory(JwksFetchClients.defaults());
 
         assertThatThrownBy(() -> factory.createDecoder(bothSources))
                 .isInstanceOf(OAuth2AuthenticationException.class)
@@ -138,6 +161,22 @@ class TakiboJwtClientAssertionDecoderFactoryTest {
                         .setting(TakiboJwtClientAssertionDecoderFactory.JWK_SET_JSON_SETTING, jwkSetJson)
                         .build())
                 .build();
+    }
+
+    private static String signedAssertion(RegisteredClient client, String keyId, RSASSASigner signer) throws Exception {
+        Instant now = Instant.now();
+        SignedJWT assertion = new SignedJWT(
+                new JWSHeader.Builder(JWSAlgorithm.RS256).keyID(keyId).build(),
+                new JWTClaimsSet.Builder()
+                        .issuer(client.getClientId())
+                        .subject(client.getClientId())
+                        .audience(ISSUER + "/oauth2/token")
+                        .issueTime(Date.from(now))
+                        .expirationTime(Date.from(now.plusSeconds(60)))
+                        .jwtID("assertion-" + keyId)
+                        .build());
+        assertion.sign(signer);
+        return assertion.serialize();
     }
 
     private static void setAuthorizationServerContext() {

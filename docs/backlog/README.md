@@ -114,6 +114,7 @@ backlog. Ils ne partagent pas de séquencement : chacun se prend indépendamment
 | [TMS-VAL-01](../terminer/TMS-VAL-01-validation-rest-contracts.md) | Validation des contrats REST | **TERMINÉ** (vérifié 2026-09-09) |
 | [TMS-OAUTH-CLIENT-BOUNDARY-01](../terminer/TMS-OAUTH-CLIENT-BOUNDARY-01.md) | Aligner le registre OAuth sur les frontières PLATFORM / ORGANIZATION / SPACE | **TERMINÉ** (24/24 critères, 2026-09-11) |
 | [TMS-CLIENT-READ-01](TAKIBO_Recit_TMS_CLIENT_READ_01.md) | Lire les clients OAuth2 sans réexposer leurs secrets | à faire |
+| [SEC-TMS-07](SEC-TMS-07-refus-deterministe-sans-politique.md) | L'absence de politique n'est jamais une autorisation | en cours |
 
 Outillage de vérification associé :
 [TAKIBO_Plan_Collection_Postman_Canonique.md](TAKIBO_Plan_Collection_Postman_Canonique.md).
@@ -131,6 +132,7 @@ Comment une organisation entre dans TAKIBO, et comment son premier compte s'auth
 | [ORG-REG-01](RECIT-ORG-REG-01-demande-inscription-FINAL-v3.md) | Créer une demande publique d'inscription d'organisation | à faire |
 | [ORG-REG-02](RECIT-ORG-REG-02-verification-provisioning-FINAL-sans-userId.md) | Vérifier le courriel et provisionner l'organisation fondatrice | à faire |
 | [ORG-SPACE-01](RECIT-ORG-SPACE-01-onboarding-premier-space-FINAL-userId.md) | Onboarding sans Space, puis création volontaire du premier Space | à faire |
+| [IAM-REVOKE-01](IAM-REVOKE-01-identite-revoquee-sans-preuve.md) | Une identité révoquée n'obtient plus de preuve d'authentification | en cours |
 
 Contrat de référence des trois récits d'inscription :
 [TAKIBO-REST-Organization-Registration-Contract.md](TAKIBO-REST-Organization-Registration-Contract.md).
