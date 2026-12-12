@@ -26,15 +26,23 @@ Une PR ouverte ne suffit pas à clôturer.
 | 02 | [Persistance OAuth 2.0](../terminer/TAS-GRANTS-02-persistance-oauth.md) | **TERMINÉ** (PR #57, 2026-09-01) | `feat/tas-oauth-persistence-02` | 01, 02A |
 | 02A | [Clés de signature persistantes](../terminer/TAS-GRANTS-02A-cles-signature-persistantes.md) | **TERMINÉ** (PR #53, #54 pour le code ; 11/11 critères vérifiés le 2026-09-09) | `feat/tas-signing-keys-02a` | 00; parallèle à 01 |
 | 02B | [Rétention des autorisations expirées](../terminer/TAS-GRANTS-02B-retention-autorisations-oauth.md) | **TERMINÉ** (9/9 critères, 2026-09-09) | `feat/tas-oauth-retention-02b` | 02 — obligatoire avant production |
-| 03-A | [Cœur d'authentification humaine TIS-Core](TAS-GRANTS-03-authentification-humaine-sas.md#découpage-et-décisions-du-capitaine-novembre-2026) | en cours | `feat/tas-human-authentication-03a` | 02, TIS-Core stable |
-| 03-B | [Session navigateur et page `/signin`](TAS-GRANTS-03-authentification-humaine-sas.md#découpage-et-décisions-du-capitaine-novembre-2026) | à faire | `feat/tas-human-authentication-03b` | 03-A, TMS-OAUTH-CLIENT-BOUNDARY-01 |
-| 04 | Authorization Code + PKCE | à rédiger | `feat/tas-authorization-code-pkce-04` | 03, 02A, TMS-OAUTH-CLIENT-BOUNDARY-01 |
+| 03-A | [Cœur d'authentification humaine TIS-Core](TAS-GRANTS-03-authentification-humaine-sas.md#découpage-et-décisions-du-capitaine-novembre-2026) | **FUSIONNÉ** (PR #123, 2026-11-09) | `feat/tas-human-authentication-03a` | 02, TIS-Core stable |
+| 03-B | [Authentification navigateur minimale et page standard `/signin`](TAS-GRANTS-03-authentification-humaine-sas.md#découpage-et-décisions-du-capitaine-novembre-2026) | à faire | `feat/tas-human-authentication-03b` | 03-A, TMS-OAUTH-CLIENT-BOUNDARY-01 |
+| 04 | Authorization Code + PKCE | à rédiger | `feat/tas-authorization-code-pkce-04` | 03-B, 02A, TMS-OAUTH-CLIENT-BOUNDARY-01 |
 | 05 | Refresh Token | à rédiger | `feat/tas-refresh-token-05` | 04, 02A |
 | 06 | Device Authorization Grant | à rédiger | `feat/tas-device-code-06` | 03, 02, 02A |
 | 07 | [Révocation](TAS-GRANTS-07-revocation-purge.md) | à faire | `feat/tas-revocation-purge-07` | 02B, 05, 06 |
 
-Le récit 03 est rédigé ; 04 à 06 sont ordonnancés mais pas encore écrits. Le récit 04 ne peut pas
-démarrer avant que 03 existe : c'est lui qui décide de la forme du principal humain.
+Le récit 03-B révisé se limite à l'authentification navigateur sécurisée nécessaire au grant. 04 à 06 sont ordonnancés mais pas encore écrits. 04 ne commence qu'après validation de 03-B, qui définit le principal humain. La décision d'introspection inter-tenant [SEC-HUNT-05](SEC-HUNT-05-confidentialite-introspection.md) reste ouverte avant 03-B / 04.
+
+### Évolutions indépendantes (non bloquantes pour 04 sur une instance)
+
+| Récit | Périmètre | Statut |
+|---|---|---|
+| [TAS-BRANDING-01](TAS-BRANDING-01-personnalisation-connexion.md) | Personnalisation visuelle de la page par Organization/client ; règles à préciser | Backlog |
+| [TAS-SESSION-01](TAS-SESSION-01-sessions-partagees.md) | Spring Session JDBC, PostgreSQL, durée absolue et multi-instance | Backlog ; obligatoire avant déploiement multi-instance |
+
+SSO avancé, logout global, MFA et passkeys restent hors périmètre de 03-B. La page de connexion standard conserve la résolution sécurisée de l'Organization ; elle ne doit pas être confondue avec le branding.
 
 ## Règles de livraison
 

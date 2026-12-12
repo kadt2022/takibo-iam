@@ -1,6 +1,6 @@
 # TAS-GRANTS-03 — Authentification humaine SAS et session navigateur
 
-**Statut :** EN COURS — 03-A en cours, 03-B à faire  
+**Statut :** EN COURS — 03-A fusionné (PR #123), 03-B à faire (périmètre minimal révisé)  
 **Branches :** `feat/tas-human-authentication-03a` (03-A), `feat/tas-human-authentication-03b` (03-B)  
 **Dépendances :** TAS-GRANTS-02, résolution client/tenant de TAS-GRANTS-01, TIS-Core stable — notamment IAM-31  
 **Précède :** TAS-GRANTS-04 — Authorization Code + PKCE  
@@ -10,34 +10,23 @@
 
 ## Découpage et décisions du Capitaine (novembre 2026)
 
-Le récit est livré en deux sous-récits, chacun avec sa PR ; 03-B dépend de 03-A.
+Le récit est livré en deux sous-récits ; 03-B dépend de 03-A. Révision du périmètre en décembre 2026 : obtenir la fondation strictement nécessaire à Authorization Code, sans construire au préalable une plateforme SSO complète.
 
 | Sous-récit | Périmètre | Nouvelles dépendances / schéma |
 |---|---|---|
-| **03-A** | Cœur TIS-Core `HumanAuthenticationCase` (§7), réutilisé par `POST /api/v1/auth/login` sans changement de contrat | aucune (ArchUnit en test seulement) ; aucune migration |
-| **03-B** | Session navigateur (§8–§13), page `/signin`, sources de contexte, thème, logout, observabilité | Thymeleaf, Spring Session JDBC, migration Flyway des tables de session |
+| **03-A** | Cœur TIS-Core `HumanAuthenticationCase` (§7), réutilisé par `POST /api/v1/auth/login` sans changement de contrat ; fusionné par la PR #123 | aucune (ArchUnit en test seulement) ; aucune migration |
+| **03-B** | Authentification navigateur minimale, page unique `/signin`, contexte Organization, principal Spring Security, session HTTP et logout simple | moteur de gabarit léger si nécessaire ; aucune nouvelle persistance distribuée exigée |
 
-Décisions approuvées, qui précisent les sections concernées :
-
-- **Trois vérifications distinctes.** Résoudre l'Organization, autoriser le client OAuth dans
-  cette Organization et authentifier l'Account sont trois contrôles indépendants ; réussir
-  l'un ne prouve jamais un autre.
-- **Sources du contexte Organization (§6.1), en 03-B.** *S1 — lié au client* : client de plan
-  ORGANIZATION ou SPACE, `orgId` lu dans le registre TMS. *S2 — identifié par l'utilisateur* :
-  l'utilisateur saisit l'identifiant de son Organization, TAKIBO le résout côté serveur et le
-  conserve en session avant d'afficher le formulaire de credentials. Une Organization inconnue
-  ou inactive ne se révèle pas : l'échec final est uniforme, au même coût de hash. S2 résout
-  une valeur saisie ; elle n'*authentifie* pas l'Organization (§6.2).
-- **Clients PLATFORM.** Refusés pour l'authentification humaine de ce récit (échec sécurisé,
-  erreur de protocole). Leur signification ne change pas.
-- **Routes.** `/signin` et `/signout` : `/login` appartient à l'interface React.
-- **Session.** 30 minutes d'inactivité, 8 heures au maximum, configurables. Une session porte
-  un seul Account situé dans une Organization ; changer d'Organization impose une nouvelle
-  authentification, et la session d'ORG-A ne prouve rien pour ORG-B.
-- **Après un login réussi.** Une page minimale de confirmation, avant l'intégration OAuth (04).
-- **Époque de sécurité (§21).** Étudiée et décidée dans TAS-GRANTS-04 ; 03 n'en crée aucune.
-- **Client multi-organisation.** Question ouverte pour 04 et la migration de TAKIBO UI : ni
-  nouveau plan, ni réutilisation de PLATFORM pour les utilisateurs de toutes les Organizations.
+- **Trois vérifications distinctes.** Résoudre l'Organization, autoriser le client OAuth dans cette Organization et authentifier l'Account sont trois contrôles indépendants.
+- **Sources du contexte Organization (§6.1).** S1 : client ORGANIZATION ou SPACE, `orgId` obtenu du registre TMS. S2 : l'utilisateur indique son Organization, résolue côté serveur avant la vérification des credentials, sans oracle d'existence. Une page commune suffit dans les deux cas. S2 ne confère aucune autorisation au client OAuth.
+- **Clients PLATFORM.** Refusés pour l'authentification humaine de ce récit. Aucun principal global.
+- **Routes.** `/signin` et `/signout` ; `/login` appartient à l'interface React existante.
+- **Page de connexion.** Une seule page standard TAKIBO, sans branding par client ni par Organization, sans éditeur ni administration des thèmes. Voir [TAS-BRANDING-01](TAS-BRANDING-01-personnalisation-connexion.md).
+- **Session.** Session HTTP serveur standard de Spring Security/Servlet, pour une seule instance, avec renouvellement de l'identifiant, cookie protégé, expiration d'inactivité configurable (30 minutes par défaut), isolation Organization et invalidation au logout. La durée absolue de 8 heures et le stockage JDBC partagé sont reportés à [TAS-SESSION-01](TAS-SESSION-01-sessions-partagees.md), prérequis du déploiement multi-instance et non de l'implémentation de 04.
+- **Après un login réussi.** Une page minimale de confirmation. Aucun code ni token OAuth dans 03-B.
+- **SSO.** Reconnaissance minimale du principal sur les requêtes suivantes de même frontière ; l'orchestration OAuth relève de 04. Pas de SSO avancé dans 03-B.
+- **Époque de sécurité et client multi-organisation.** Questions ouvertes dans 04 ; ne pas créer de nouveau plan ni transformer PLATFORM en client humain universel.
+- **Prérequis de sécurité restant à trancher.** La politique d'introspection inter-tenant [SEC-HUNT-05](SEC-HUNT-05-confidentialite-introspection.md) demeure une décision ouverte avant 03-B / 04. La révision du périmètre ne la clôt pas.
 
 ---
 
@@ -214,7 +203,7 @@ Le login humain est une exception volontaire et minimale.
 
 La V1 utilise une page rendue côté serveur.
 
-Une technologie de gabarit légère peut être ajoutée, par exemple Thymeleaf, sans créer une nouvelle application frontend.
+Une technologie de gabarit légère peut être ajoutée si nécessaire, par exemple Thymeleaf ; ce choix n'est pas une condition du protocole. Réutiliser les mécanismes Spring Security existants et ne pas créer de nouvelle application frontend.
 
 Architecture attendue :
 
@@ -245,66 +234,11 @@ pour ce récit.
 
 ---
 
-# 5. Branding du client
+# 5. Page standard, sans branding
 
-La page est hébergée par TAKIBO mais peut porter l'identité visuelle de l'application cliente.
+03-B utilise une unique page TAKIBO, identique pour tous les clients et Organizations. L'identifiant d'organisation, lorsque nécessaire au parcours S2, est une donnée de contexte, non une personnalisation visuelle.
 
-Exemple :
-
-```text
-client_id = yamba-academy
-        ↓
-theme = yamba
-        ↓
-logo Yamba Academy
-nom Yamba Academy
-couleurs Yamba
-```
-
-Le navigateur reste néanmoins sur un domaine TAKIBO.
-
-Le branding V1 est **par client OAuth**, pas par organisation.
-
-L'organisation pourra enrichir le branding dans un récit ultérieur.
-
-## Sécurité du thème
-
-Un thème est une donnée contrôlée.
-
-Il peut exposer au maximum des éléments tels que :
-
-```text
-themeKey
-displayName
-logo TAKIBO-local
-primaryColor
-secondaryColor
-```
-
-Il ne peut jamais fournir :
-
-```text
-HTML arbitraire
-JavaScript arbitraire
-CSS arbitraire
-script externe
-iframe externe
-logo chargé depuis une URL utilisateur non contrôlée
-```
-
-La résolution du thème utilise le client OAuth déjà résolu côté serveur.
-
-Un paramètre navigateur :
-
-```text
-?theme=yamba
-```
-
-ne doit jamais suffire à choisir le thème.
-
-Un thème inconnu retombe sur le thème TAKIBO par défaut.
-
-La mécanique de stockage et d'administration avancée des thèmes n'est pas requise par ce récit. Une abstraction `LoginThemeResolver` ou équivalente permet de remplacer ultérieurement la source de configuration.
+Aucun moteur de thèmes, résolution de logo, configuration de couleurs, administration de thème ou modèle de page par Organization n'est requis. La personnalisation est reportée au récit indépendant [TAS-BRANDING-01](TAS-BRANDING-01-personnalisation-connexion.md). La page standard reste soumise aux protections navigateur de §12.
 
 ---
 
@@ -570,89 +504,31 @@ Session vieille de 8 heures = vérité RBAC permanente
 
 # 9. Session navigateur TAS
 
-Après un login réussi, TAS établit une session serveur.
-
-La session doit survivre à plusieurs requêtes navigateur et permettre au futur `/oauth2/authorize` de reconnaître un humain déjà authentifié.
+Après un login réussi, TAS établit une session serveur standard via Spring Security/Servlet. Elle permet de reconnaître le principal humain sur une requête suivante et prépare son utilisation par `/oauth2/authorize` en 04.
 
 ## Fixation de session
 
-L'identifiant de session est renouvelé immédiatement après authentification réussie.
-
-Une session anonyme existante ne conserve jamais le même identifiant après le login.
+Renouveler l'identifiant immédiatement après authentification. Une session anonyme existante ne conserve jamais le même identifiant après login.
 
 ## Cookie
 
-En production, le cookie de session doit être au minimum :
+En production TLS, le cookie est au minimum `HttpOnly`, `Secure`, `SameSite=Lax`, avec `Path=/`. Il ne transporte qu'une référence opaque, ni JWT métier ni identité complète.
 
-```text
-HttpOnly
-Secure
-SameSite=Lax
-Path=/
-```
+## Expiration et logout
 
-Aucun identifiant sensible ne doit être placé dans un cookie lisible par JavaScript.
+Expiration d'inactivité configurable (30 minutes par défaut) ; les sessions expirées ou invalidées ne sont pas réutilisables. La durée absolue de 8 heures, les politiques avancées et le logout global sont reportés à TAS-SESSION-01 ou à un récit dédié.
 
-Le cookie contient une référence de session, pas le principal complet et pas un JWT métier.
+## Limite de déploiement
 
-## Durée
+L'implémentation initiale est limitée à une instance. Une session en mémoire ne garantit ni continuité après redémarrage ni partage entre instances ; ne pas annoncer de support multi-instance pour ce parcours. Le stockage partagé PostgreSQL via Spring Session JDBC, les migrations Flyway, le nettoyage et les tests multi-instance relèvent de [TAS-SESSION-01](TAS-SESSION-01-sessions-partagees.md), obligatoire avant l'ouverture du parcours navigateur sur plusieurs instances.
 
-La durée de session est configurable.
-
-Deux limites distinctes doivent être prévues :
-
-```text
-idle timeout
-absolute maximum lifetime
-```
-
-Les valeurs exactes sont configurables par l'installation.
-
-Des valeurs raisonnables par défaut doivent être documentées.
-
-## Multi-instance
-
-La session de production ne doit pas dépendre uniquement de la mémoire d'une JVM.
-
-TAKIBO étant déployable avec plusieurs instances, le stockage de session doit disposer d'une implémentation partagée.
-
-Doctrine :
-
-```text
-pas de Redis obligatoire
-PostgreSQL autorisé et privilégié pour l'implémentation par défaut
-```
-
-Spring Session JDBC ou une solution équivalente est acceptable.
-
-Un stockage en mémoire peut exister uniquement pour développement/tests explicitement identifiés.
-
-Aucun mot de passe, secret OAuth ou token brut ne doit être persisté dans la session partagée.
-
-## Conséquence explicite de schéma et de dépendances
-
-Le choix d'une session partagée JDBC est une décision d'architecture de ce récit, pas un détail caché d'implémentation.
-
-Si Spring Session JDBC est retenu comme implémentation de référence, la PR doit inclure explicitement :
-
-```text
-dépendance Spring Session JDBC
-migration Flyway des tables/index nécessaires
-politique d'expiration et de nettoyage
-configuration production
-tests PostgreSQL réels
-preuve de lecture d'une session depuis une autre instance logique
-```
-
-Les tables de session restent des tables techniques TAS/Boot. Elles ne deviennent jamais une source de vérité d'identité, de RBAC ou de tenant.
-
-Leur cycle de vie et leur nettoyage doivent être documentés afin d'éviter une croissance silencieuse de la base.
+Aucun mot de passe, secret OAuth ni token brut n'est conservé dans la session. Aucun nouveau schéma de session distribuée n'est nécessaire dans 03-B.
 
 ---
 
-# 10. SSO de base dans une frontière compatible
+# 10. Réutilisation minimale de session dans une frontière compatible
 
-Le récit introduit le premier invariant SSO de TAKIBO sans affaiblir l'isolation des Organizations.
+Le récit garantit seulement la réutilisation minimale de la session sur une requête compatible, sans introduire d'orchestration SSO entre applications ni affaiblir l'isolation des Organizations.
 
 Si une session humaine valide existe déjà pour :
 
@@ -687,7 +563,7 @@ TAS doit alors exiger le parcours d'authentification approprié pour ORG-B ou é
 
 Ce récit ne définit pas encore toutes les règles OAuth de réutilisation de la session.
 
-TAS-GRANTS-04 décidera comment `/oauth2/authorize` exploite une authentification existante lorsque le client, le tenant résolu et la session sont compatibles.
+TAS-GRANTS-04 décidera comment `/oauth2/authorize` exploite une authentification existante lorsque le client, le tenant résolu et la session sont compatibles. Les fonctionnalités SSO avancées sont hors périmètre.
 
 Le SSO ne signifie jamais qu'un client hérite des permissions ou scopes d'un autre client.
 
@@ -941,9 +817,9 @@ I14. Une cause d'échec d'authentification humaine ne permet pas d'énumérer le
 
 I15. Une erreur de protocole/client reste distincte d'un échec de credentials.
 
-I16. Le branding ne permet aucune injection HTML, JavaScript ou CSS arbitraire.
+I16. Une page standard TAKIBO est utilisée ; aucun mécanisme de branding n'est ajouté.
 
-I17. Une installation multi-instance ne dépend pas d'une session JVM locale en production.
+I17. Une session JVM locale ne permet pas de déclarer le parcours multi-instance supporté ; TAS-SESSION-01 est préalable à ce déploiement.
 
 I18. Une session ORG-A ne satisfait jamais automatiquement une demande ORG-B.
 
@@ -988,13 +864,13 @@ I20. Une session humaine située peut être reconnue ultérieurement par Spring 
 
 - [ ] **AC-16 — Anti-énumération.** Le nouveau chemin navigateur conserve l'égalisation temporelle et ne crée aucun oracle permettant de découvrir qu'un email existe dans la même ou dans une autre Organization.
 
-- [ ] **AC-17 — Branding client.** Deux contextes clients configurés avec des thèmes différents rendent l'identité visuelle attendue ; un thème inconnu utilise le thème TAKIBO par défaut.
+- [ ] **AC-17 — Page standard.** Tous les contextes utilisent la même page TAKIBO, sans thème client ou Organization.
 
-- [ ] **AC-18 — Branding sûr.** Une valeur de thème malveillante ne permet pas d'injecter de HTML, JavaScript, CSS arbitraire ou ressource distante non autorisée.
+- [ ] **AC-18 — Surface minimale.** Aucune administration de thèmes ni injection de contenu arbitraire ; les protections de rendu et de navigateur restent appliquées.
 
-- [ ] **AC-19 — Session partagée.** La configuration de production dispose d'un stockage partagé compatible multi-instance sans Redis obligatoire ; PostgreSQL est supporté comme implémentation de référence.
+- [ ] **AC-19 — Session serveur.** Une session HTTP standard est établie et retrouvée sur une instance ; aucun stockage distribué n'est requis pour 03-B.
 
-- [ ] **AC-20 — Conséquence de schéma explicite.** Si JDBC est l'implémentation de référence, la PR contient la dépendance nécessaire, les migrations Flyway des tables/index de session, leur politique d'expiration/nettoyage et des tests PostgreSQL réels.
+- [ ] **AC-20 — Expiration et limite de déploiement.** L'inactivité entraîne l'expiration selon la configuration ; le support multi-instance n'est pas revendiqué avant TAS-SESSION-01.
 
 - [ ] **AC-21 — SSO dans la même frontière.** Une requête suivante visant la même Organization et compatible avec la session retrouve le principal sans nouvelle vérification du mot de passe.
 
@@ -1051,25 +927,9 @@ session relue sur requête suivante dans la même Organization
 refus de réutilisation de session vers une autre Organization
 logout
 headers de sécurité
-thème client
-fallback thème TAKIBO
+page standard commune
+expiration d'inactivité
 ```
-
-## PostgreSQL réel
-
-Si le stockage de session de production est JDBC/PostgreSQL :
-
-```text
-migration Flyway des tables/index de session
-création session
-lecture depuis une seconde instance logique
-expiration
-invalidation
-nettoyage
-absence de données RBAC/credentials sensibles dans les lignes de session
-```
-
-Les comportements multi-instance ne doivent pas être prouvés uniquement avec une Map Java.
 
 ## Régression
 
@@ -1083,6 +943,8 @@ claims humains actuels
 RBAC
 tenant boundaries
 ```
+
+Les tests de session JDBC, de nettoyage et de lecture depuis une seconde instance sont reportés à TAS-SESSION-01. Les tests métier existants sur PostgreSQL restent exigés selon leurs contrats.
 
 ---
 
@@ -1149,7 +1011,7 @@ changement d'époque de sécurité
 
 Le modèle du principal introduit par 03 doit donc pouvoir accueillir une notion d'époque/version de sécurité sans casser son contrat.
 
-Si une `security_epoch` est introduite dans ce récit, elle appartient à TIS-Core et TAS ne la fabrique pas.
+03-B n'introduit pas de `security_epoch`. Si une telle notion est retenue dans un récit ultérieur, elle appartient à TIS-Core et TAS ne la fabrique pas.
 
 TAS-GRANTS-04 devra décider explicitement si cette époque est également projetée dans les tokens humains.
 
@@ -1170,9 +1032,10 @@ MFA                             → récit dédié
 WebAuthn / passkeys             → récit dédié
 fédération externe              → récit dédié
 Google/Microsoft login          → récit dédié
-branding complet par tenant     → récit dédié
-éditeur de thèmes               → hors 03
-administration publique thèmes  → hors 03
+branding par client/Organization → TAS-BRANDING-01
+sessions partagées / durée absolue → TAS-SESSION-01
+SSO avancé / logout global       → récit dédié
+éditeur et administration thèmes → hors 03
 ```
 
 Le récit prépare ces évolutions sans les implémenter prématurément.
@@ -1219,19 +1082,17 @@ La frontière est l'`orgId` validé côté serveur avant l'authentification.
 
 Le navigateur porte une référence opaque de session, pas une identité métier autosuffisante.
 
-## D9 — PostgreSQL plutôt que Redis obligatoire
+## D9 — Session standard d'abord, stockage partagé ensuite
 
-TAKIBO reste exploitable on-prem sans infrastructure de cache distribuée imposée.
-
-Si JDBC est retenu, ses tables, migrations et règles de nettoyage font explicitement partie de la livraison.
+03-B utilise la session HTTP standard sur une instance. PostgreSQL reste l'option de référence pour la session partagée de TAS-SESSION-01, sans Redis obligatoire ; ce récit séparé précède le déploiement multi-instance.
 
 ## D10 — Pas de SSO cross-Organization
 
 Une session d'Account dans ORG-A ne prouve rien dans ORG-B.
 
-## D11 — Le branding est fermé
+## D11 — Aucun branding dans 03-B
 
-Personnalisation visuelle oui ; exécution de code fourni par un tenant non.
+Page commune TAKIBO. Toute personnalisation par client ou Organization relève de TAS-BRANDING-01 ; aucun code fourni par un tenant ne sera exécuté.
 
 ## D12 — Erreur protocolaire ≠ erreur de credentials
 
@@ -1247,7 +1108,7 @@ TAS-GRANTS-03 est terminé lorsque le scénario suivant est prouvé de bout en b
 1. TAKIBO possède un contexte Organization fiable avant toute vérification
    du mot de passe.
 
-2. Le navigateur reçoit la page de login correspondant au client/contexte.
+2. Le navigateur reçoit la page de login standard TAKIBO.
 
 3. L'utilisateur fournit ses credentials humains.
 
@@ -1266,7 +1127,7 @@ TAS-GRANTS-03 est terminé lorsque le scénario suivant est prouvé de bout en b
 
 9. L'identifiant de session est renouvelé.
 
-10. La session est sauvegardée dans le stockage partagé prévu.
+10. La session HTTP serveur est sauvegardée et retrouvée sur l'instance.
 
 11. Une seconde requête compatible avec la même Organization retrouve
     le principal sans redemander le password.
@@ -1285,14 +1146,14 @@ TAS-GRANTS-03 est terminé lorsque le scénario suivant est prouvé de bout en b
 
 17. Le logout invalide réellement la session.
 
-18. Si JDBC est retenu, les migrations Flyway, l'expiration et le
-    nettoyage des tables de session sont prouvés sur PostgreSQL réel.
+18. L'expiration d'inactivité est prouvée ; le stockage partagé reste
+    hors périmètre et aucun support multi-instance n'est revendiqué.
 
 19. Le login REST actuel et client_credentials n'ont subi
     aucune régression.
 ```
 
-À ce moment seulement, TAS possède la notion nécessaire :
+Après validation de ces critères et des décisions de sécurité préalables, TAS possède la notion nécessaire :
 
 ```text
 « ce navigateur porte une session TAKIBO dans laquelle
